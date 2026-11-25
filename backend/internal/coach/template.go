@@ -167,37 +167,37 @@ var editFieldSteps = []struct {
 
 func (t *Template) DefaultTexts() []byte {
 	return []byte(`{
-		"welcome": "سلام 👋\nمن «مربی هوشمند من» هستم و برات یک برنامهٔ تمرینی اختصاصی می‌سازم.\n\nقبل از ساخت برنامه چند سؤال کوتاه می‌پرسم: مشخصات بدنی، هدف، سطح فعالیت، تجهیزات، ورزش و سطح تجربه. بعد همه رو به مدل هوش مصنوعی می‌فرستم و برنامه‌ات رو آماده می‌کنم.\n\nراهنما: /help",
-		"main": "🏠 منوی اصلی\n\nاز دکمه‌های پایین انتخاب کن:",
-		"help": "ℹ️ راهنمای مربی هوشمند\n\n۱) با /start پرسش‌ها رو شروع کن یا ادامه بده.\n۲) قد، وزن، جنسیت، سن، هدف، سطح فعالیت، روزهای تمرین و تجهیزاتت رو بگو.\n۳) ورزش و سطحت رو انتخاب کن (برای هر سطح مثال آورده شده).\n۴) برنامهٔ تمرینی اختصاصی‌ات ساخته می‌شه.\n\n✏️ اصلاح برنامه: بعد از ساخت برنامه، کافیه بنویسی چه چیزی باید عوض بشه؛ مثلاً «فشار خون دارم»، «زانو درد دارم» یا «فقط ۳ روز می‌تونم».\n\nدستورها: /start شروع، /plan برنامهٔ من، /revise اصلاح، /new برنامهٔ جدید، /menu منو\n\n⚠️ این برنامه جایگزین نظر پزشک نیست؛ اگر بیماری یا آسیب جدی داری، قبل از شروع با پزشک هماهنگ کن.",
-		"ask.gender": "۱ از ۱۰ — جنسیتت چیه؟",
-		"ask.age": "۲ از ۱۰ — چند سالته؟\n\nمثال: ۲۸\n(عدد بین ۱۰ تا ۱۰۰)",
-		"ask.height": "۳ از ۱۰ — قدت چند سانتی‌متره؟\n\nمثال: ۱۷۵\n(عدد بین ۱۰۰ تا ۲۵۰)",
-		"ask.weight": "۴ از ۱۰ — وزنت چند کیلوگرمه؟\n\nمثال: ۷۲/۵ یا ۷۲.۵\n(عدد بین ۳۰ تا ۳۰۰)",
-		"ask.goal": "۵ از ۱۰ — هدفت از تمرین چیه؟",
-		"ask.activity": "۶ از ۱۰ — سطح فعالیت روزانه‌ات چطوره؟",
-		"ask.days": "۷ از ۱۰ — هفته‌ای چند روز می‌تونی تمرین کنی؟",
-		"ask.equipment": "۸ از ۱۰ — چه تجهیزاتی در دسترس داری؟",
-		"ask.sport": "۹ از ۱۰ — چه ورزشی رو می‌خوای تمرین کنی؟\n\nمثال‌ها:\n• بدنسازی / فیتنس — عضله‌سازی و تناسب اندام\n• دویدن — از ۵ کیلومتر تا نیمه‌ماراتن\n• شنا — شنای آزاد، قورباغه یا کرال\n• ورزش رزمی — بوکس، کاراته، MMA\n• یوگا / پیلاتس — انعطاف و تعادل\n• کراس‌فیت — تمرین ترکیبی و شدید\n• فوتبال / ورزش تیمی — آمادگی برای مسابقه\n• دوچرخه‌سواری — جاده یا کوهستان\n\nیکی رو از دکمه‌ها انتخاب کن یا اسم ورزشت رو تایپ کن:",
-		"ask.sport_other": "اسم ورزشت رو بنویس؛ مثلاً «تنیس» یا «طناب‌زنی»:",
-		"ask.level": "۱۰ از ۱۰ — سطحت توی «{sport}» چیه؟\n\n🟢 مبتدی — تازه شروع کردی یا کمتر از ۳ ماه سابقه داری.\nمثال: هفته‌ای ۱ تا ۲ جلسه، حرکات پایه و استراحت بیشتر.\n\n🟡 متوسط — ۳ ماه تا ۲ سال سابقه داری و حرکات پایه رو بلدی.\nمثال: هفته‌ای ۳ تا ۴ جلسه با وزنه یا مسافت متوسط.\n\n🔴 پیشرفته — بیش از ۲ سال تمرین منظم و هدف عملکردی داری.\nمثال: هفته‌ای ۴ تا ۶ جلسه با شدت و حجم بالا.\n\nسطحت رو انتخاب کن:",
-		"ask.health": "آخرین سؤال — وضعیت سلامتیت چطوره؟\n\nاگر بیماری، آسیب یا محدودیتی داری بنویس؛ مثلاً:\n• «فشار خون دارم»\n• «زانوی راستم آسیب دیده»\n• «دیسک کمر دارم»\n\nاگر هیچ موردی نداری، دکمهٔ «✅ هیچ موردی ندارم» رو بزن:",
-		"summary": "📋 خلاصهٔ اطلاعات تو:\n\n👤 جنسیت: {gender}\n🎂 سن: {age} سال\n📏 قد: {height} سانتی‌متر\n⚖️ وزن: {weight} کیلوگرم\n🎯 هدف: {goal}\n🚶 سطح فعالیت: {activity}\n📅 روزهای تمرین: {days} روز در هفته\n🏋️ تجهیزات: {equipment}\n🏅 ورزش: {sport}\n📊 سطح: {level}\n🩺 سلامت: {health}\n\nهمه‌چیز درسته؟",
-		"ask.revision": "✏️ چه چیزی رو در برنامه تغییر بدم؟\n\nمی‌تونی مستقیم بنویسی؛ مثلاً:\n• «فشار خون دارم، حرکات سنگین رو کم کن»\n• «زانو درد دارم»\n• «فقط ۳ روز می‌تونم تمرین کنم»\n• «برنامه رو کوتاه‌تر و ساده‌تر کن»",
-		"generating": "⏳ دارم برنامهٔ اختصاصی «{sport}» رو با اطلاعات تو می‌سازم...\n\nممکنه تا ۳۰ ثانیه طول بکشه. لطفاً صبر کن.",
-		"llm.disabled": "⚠️ سرویس هوش مصنوعی الان تنظیم نشده و نمی‌تونم برنامه بسازم.\n\nبه مدیر بات اطلاع بده و بعد دوباره تلاش کن.",
-		"llm.error": "⚠️ ساخت برنامه ناموفق بود (خطای موقت سرویس هوش مصنوعی).\n\nدوباره تلاش کن؛ اگر تکرار شد کمی بعد سر بزن.",
-		"plan.title": "🏋️ برنامهٔ تمرینی «{sport}»",
-		"plan.ready": "✅ برنامه‌ات آماده شد.\n\nاگر چیزی باید عوض بشه، همین‌جا بنویس؛ مثلاً «فشار خون دارم» یا «زانو درد دارم».",
-		"edit.menu": "کدوم بخش رو می‌خوای اصلاح کنی؟",
-		"no.plan": "هنوز برنامه‌ای نساختی. اول اطلاعاتت رو کامل کن تا برنامه بسازم.",
-		"unknown": "متوجه نشدم 🤔\n\nاز دکمه‌های پایین استفاده کن یا /help رو بزن.",
-		"invalid.choice": "گزینه رو از دکمه‌های پایین انتخاب کن.",
-		"invalid.gender": "جنسیت رو از دکمه‌ها انتخاب کن یا «مرد» / «زن» بنویس.",
-		"invalid.sport": "اسم ورزش رو کوتاه و واضح بنویس (مثلاً «تنیس»).",
-		"invalid.health": "متن سلامت خیلی طولانیه؛ لطفاً کوتاه‌تر بنویس (حداکثر ۵۰۰ حرف).",
-		"invalid.number": "❌ «{field}» باید یک عدد بین {min} و {max} باشه.\nمثال: {example}\n\nدوباره بفرست:",
-		"disabled": "این بات فعلاً غیرفعاله."
+		"coach.welcome": "سلام 👋\nمن «مربی هوشمند من» هستم و برات یک برنامهٔ تمرینی اختصاصی می‌سازم.\n\nقبل از ساخت برنامه چند سؤال کوتاه می‌پرسم: مشخصات بدنی، هدف، سطح فعالیت، تجهیزات، ورزش و سطح تجربه. بعد همه رو به مدل هوش مصنوعی می‌فرستم و برنامه‌ات رو آماده می‌کنم.\n\nراهنما: /help",
+		"coach.main": "🏠 منوی اصلی\n\nاز دکمه‌های پایین انتخاب کن:",
+		"coach.help": "ℹ️ راهنمای مربی هوشمند\n\n۱) با /start پرسش‌ها رو شروع کن یا ادامه بده.\n۲) قد، وزن، جنسیت، سن، هدف، سطح فعالیت، روزهای تمرین و تجهیزاتت رو بگو.\n۳) ورزش و سطحت رو انتخاب کن (برای هر سطح مثال آورده شده).\n۴) برنامهٔ تمرینی اختصاصی‌ات ساخته می‌شه.\n\n✏️ اصلاح برنامه: بعد از ساخت برنامه، کافیه بنویسی چه چیزی باید عوض بشه؛ مثلاً «فشار خون دارم»، «زانو درد دارم» یا «فقط ۳ روز می‌تونم».\n\nدستورها: /start شروع، /plan برنامهٔ من، /revise اصلاح، /new برنامهٔ جدید، /menu منو\n\n⚠️ این برنامه جایگزین نظر پزشک نیست؛ اگر بیماری یا آسیب جدی داری، قبل از شروع با پزشک هماهنگ کن.",
+		"coach.ask.gender": "۱ از ۱۱ — جنسیتت چیه؟",
+		"coach.ask.age": "۲ از ۱۱ — چند سالته؟\n\nمثال: ۲۸\n(عدد بین ۱۰ تا ۱۰۰)",
+		"coach.ask.height": "۳ از ۱۱ — قدت چند سانتی‌متره؟\n\nمثال: ۱۷۵\n(عدد بین ۱۰۰ تا ۲۵۰)",
+		"coach.ask.weight": "۴ از ۱۱ — وزنت چند کیلوگرمه؟\n\nمثال: ۷۲/۵ یا ۷۲.۵\n(عدد بین ۳۰ تا ۳۰۰)",
+		"coach.ask.goal": "۵ از ۱۱ — هدفت از تمرین چیه؟",
+		"coach.ask.activity": "۶ از ۱۱ — سطح فعالیت روزانه‌ات چطوره؟",
+		"coach.ask.days": "۷ از ۱۱ — هفته‌ای چند روز می‌تونی تمرین کنی؟",
+		"coach.ask.equipment": "۸ از ۱۱ — چه تجهیزاتی در دسترس داری؟",
+		"coach.ask.sport": "۹ از ۱۱ — چه ورزشی رو می‌خوای تمرین کنی؟\n\nمثال‌ها:\n• بدنسازی / فیتنس — عضله‌سازی و تناسب اندام\n• دویدن — از ۵ کیلومتر تا نیمه‌ماراتن\n• شنا — شنای آزاد، قورباغه یا کرال\n• ورزش رزمی — بوکس، کاراته، MMA\n• یوگا / پیلاتس — انعطاف و تعادل\n• کراس‌فیت — تمرین ترکیبی و شدید\n• فوتبال / ورزش تیمی — آمادگی برای مسابقه\n• دوچرخه‌سواری — جاده یا کوهستان\n\nیکی رو از دکمه‌ها انتخاب کن یا اسم ورزشت رو تایپ کن:",
+		"coach.ask.sport_other": "اسم ورزشت رو بنویس؛ مثلاً «تنیس» یا «طناب‌زنی»:",
+		"coach.ask.level": "۱۰ از ۱۱ — سطحت توی «{sport}» چیه؟\n\n🟢 مبتدی — تازه شروع کردی یا کمتر از ۳ ماه سابقه داری.\nمثال: هفته‌ای ۱ تا ۲ جلسه، حرکات پایه و استراحت بیشتر.\n\n🟡 متوسط — ۳ ماه تا ۲ سال سابقه داری و حرکات پایه رو بلدی.\nمثال: هفته‌ای ۳ تا ۴ جلسه با وزنه یا مسافت متوسط.\n\n🔴 پیشرفته — بیش از ۲ سال تمرین منظم و هدف عملکردی داری.\nمثال: هفته‌ای ۴ تا ۶ جلسه با شدت و حجم بالا.\n\nسطحت رو انتخاب کن:",
+		"coach.ask.health": "۱۱ از ۱۱ — وضعیت سلامتیت چطوره؟\n\nاگر بیماری، آسیب یا محدودیتی داری بنویس؛ مثلاً:\n• «فشار خون دارم»\n• «زانوی راستم آسیب دیده»\n• «دیسک کمر دارم»\n\nاگر هیچ موردی نداری، دکمهٔ «✅ هیچ موردی ندارم» رو بزن:",
+		"coach.summary": "📋 خلاصهٔ اطلاعات تو:\n\n👤 جنسیت: {gender}\n🎂 سن: {age} سال\n📏 قد: {height} سانتی‌متر\n⚖️ وزن: {weight} کیلوگرم\n🎯 هدف: {goal}\n🚶 سطح فعالیت: {activity}\n📅 روزهای تمرین: {days} روز در هفته\n🏋️ تجهیزات: {equipment}\n🏅 ورزش: {sport}\n📊 سطح: {level}\n🩺 سلامت: {health}\n\nهمه‌چیز درسته؟",
+		"coach.ask.revision": "✏️ چه چیزی رو در برنامه تغییر بدم؟\n\nمی‌تونی مستقیم بنویسی؛ مثلاً:\n• «فشار خون دارم، حرکات سنگین رو کم کن»\n• «زانو درد دارم»\n• «فقط ۳ روز می‌تونم تمرین کنم»\n• «برنامه رو کوتاه‌تر و ساده‌تر کن»",
+		"coach.generating": "⏳ دارم برنامهٔ اختصاصی «{sport}» رو با اطلاعات تو می‌سازم...\n\nممکنه تا ۳۰ ثانیه طول بکشه. لطفاً صبر کن.",
+		"coach.llm.disabled": "⚠️ سرویس هوش مصنوعی الان تنظیم نشده و نمی‌تونم برنامه بسازم.\n\nبه مدیر بات اطلاع بده و بعد دوباره تلاش کن.",
+		"coach.llm.error": "⚠️ ساخت برنامه ناموفق بود (خطای موقت سرویس هوش مصنوعی).\n\nدوباره تلاش کن؛ اگر تکرار شد کمی بعد سر بزن.",
+		"coach.plan.title": "🏋️ برنامهٔ تمرینی «{sport}»",
+		"coach.plan.ready": "✅ برنامه‌ات آماده شد.\n\nاگر چیزی باید عوض بشه، همین‌جا بنویس؛ مثلاً «فشار خون دارم» یا «زانو درد دارم».",
+		"coach.edit.menu": "کدوم بخش رو می‌خوای اصلاح کنی؟",
+		"coach.no.plan": "هنوز برنامه‌ای نساختی. اول اطلاعاتت رو کامل کن تا برنامه بسازم.",
+		"coach.unknown": "متوجه نشدم 🤔\n\nاز دکمه‌های پایین استفاده کن یا /help رو بزن.",
+		"coach.invalid.choice": "گزینه رو از دکمه‌های پایین انتخاب کن.",
+		"coach.invalid.gender": "جنسیت رو از دکمه‌ها انتخاب کن یا «مرد» / «زن» بنویس.",
+		"coach.invalid.sport": "اسم ورزش رو کوتاه و واضح بنویس (مثلاً «تنیس»).",
+		"coach.invalid.health": "متن سلامت خیلی طولانیه؛ لطفاً کوتاه‌تر بنویس (حداکثر ۵۰۰ حرف).",
+		"coach.invalid.number": "❌ «{field}» باید یک عدد بین {min} و {max} باشه.\nمثال: {example}\n\nدوباره بفرست:",
+		"coach.disabled": "این بات فعلاً غیرفعاله."
 	}`)
 }
 
@@ -223,36 +223,36 @@ var textDefaults = func() map[string]string {
 // Fallback aliases used by ttext call sites. Keeping them as vars (not consts)
 // lets the deck above stay the single source of truth.
 var (
-	defaultWelcome       = textDefaults["welcome"]
-	defaultMain          = textDefaults["main"]
-	defaultHelp          = textDefaults["help"]
-	defaultAskGender     = textDefaults["ask.gender"]
-	defaultAskAge        = textDefaults["ask.age"]
-	defaultAskHeight     = textDefaults["ask.height"]
-	defaultAskWeight     = textDefaults["ask.weight"]
-	defaultAskGoal       = textDefaults["ask.goal"]
-	defaultAskActivity   = textDefaults["ask.activity"]
-	defaultAskDays       = textDefaults["ask.days"]
-	defaultAskEquipment  = textDefaults["ask.equipment"]
-	defaultAskSport      = textDefaults["ask.sport"]
-	defaultAskSportOther = textDefaults["ask.sport_other"]
-	defaultAskLevel      = textDefaults["ask.level"]
-	defaultAskHealth     = textDefaults["ask.health"]
-	defaultSummary       = textDefaults["summary"]
-	defaultAskRevision   = textDefaults["ask.revision"]
-	defaultGenerating    = textDefaults["generating"]
-	defaultLLMDisabled   = textDefaults["llm.disabled"]
-	defaultLLMError      = textDefaults["llm.error"]
-	defaultPlanTitle     = textDefaults["plan.title"]
-	defaultPlanReady     = textDefaults["plan.ready"]
-	defaultEditMenu      = textDefaults["edit.menu"]
-	defaultNoPlan        = textDefaults["no.plan"]
-	defaultUnknown       = textDefaults["unknown"]
-	defaultInvalidChoice = textDefaults["invalid.choice"]
-	defaultInvalidGender = textDefaults["invalid.gender"]
-	defaultInvalidSport  = textDefaults["invalid.sport"]
-	defaultInvalidHealth = textDefaults["invalid.health"]
-	defaultInvalidNumber = textDefaults["invalid.number"]
+	defaultWelcome       = textDefaults["coach.welcome"]
+	defaultMain          = textDefaults["coach.main"]
+	defaultHelp          = textDefaults["coach.help"]
+	defaultAskGender     = textDefaults["coach.ask.gender"]
+	defaultAskAge        = textDefaults["coach.ask.age"]
+	defaultAskHeight     = textDefaults["coach.ask.height"]
+	defaultAskWeight     = textDefaults["coach.ask.weight"]
+	defaultAskGoal       = textDefaults["coach.ask.goal"]
+	defaultAskActivity   = textDefaults["coach.ask.activity"]
+	defaultAskDays       = textDefaults["coach.ask.days"]
+	defaultAskEquipment  = textDefaults["coach.ask.equipment"]
+	defaultAskSport      = textDefaults["coach.ask.sport"]
+	defaultAskSportOther = textDefaults["coach.ask.sport_other"]
+	defaultAskLevel      = textDefaults["coach.ask.level"]
+	defaultAskHealth     = textDefaults["coach.ask.health"]
+	defaultSummary       = textDefaults["coach.summary"]
+	defaultAskRevision   = textDefaults["coach.ask.revision"]
+	defaultGenerating    = textDefaults["coach.generating"]
+	defaultLLMDisabled   = textDefaults["coach.llm.disabled"]
+	defaultLLMError      = textDefaults["coach.llm.error"]
+	defaultPlanTitle     = textDefaults["coach.plan.title"]
+	defaultPlanReady     = textDefaults["coach.plan.ready"]
+	defaultEditMenu      = textDefaults["coach.edit.menu"]
+	defaultNoPlan        = textDefaults["coach.no.plan"]
+	defaultUnknown       = textDefaults["coach.unknown"]
+	defaultInvalidChoice = textDefaults["coach.invalid.choice"]
+	defaultInvalidGender = textDefaults["coach.invalid.gender"]
+	defaultInvalidSport  = textDefaults["coach.invalid.sport"]
+	defaultInvalidHealth = textDefaults["coach.invalid.health"]
+	defaultInvalidNumber = textDefaults["coach.invalid.number"]
 )
 
 // ReplaceViews makes each question replace the previous screen instead of
@@ -399,7 +399,7 @@ func fill(s string, kv ...string) string {
 
 func (t *Template) Start(bc *engine.BotContext, payload string) bool {
 	if !enabled(bc) {
-		bc.Reply(ttext(bc, "disabled", "این بات فعلاً غیرفعاله."))
+		bc.Reply(ttext(bc, "coach.disabled", "این بات فعلاً غیرفعاله."))
 		return true
 	}
 	bc.State["scene"] = "coach"
@@ -407,8 +407,15 @@ func (t *Template) Start(bc *engine.BotContext, payload string) bool {
 	step := stepOf(bc)
 	switch step {
 	case "", stepMain, stepGenerating, stepError:
-		if profileComplete(profileOf(bc)) {
+		p := profileOf(bc)
+		if profileComplete(p) {
 			t.showMain(bc)
+			return true
+		}
+		// A brand-new user gets the intro before the first question; a
+		// returning user resumes at the first unanswered field.
+		if step == "" && len(p) == 0 {
+			t.resetOnboarding(bc)
 			return true
 		}
 		t.resumeOnboarding(bc)
@@ -434,7 +441,7 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 		return false
 	}
 	if !enabled(bc) {
-		bc.Reply(ttext(bc, "disabled", "این بات فعلاً غیرفعاله."))
+		bc.Reply(ttext(bc, "coach.disabled", "این بات فعلاً غیرفعاله."))
 		return true
 	}
 	bc.State["scene"] = "coach"
@@ -458,13 +465,13 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 			t.showMain(bc)
 			return true
 		case "/help":
-			bc.Reply(ttext(bc, "help", defaultHelp))
+			bc.Reply(ttext(bc, "coach.help", defaultHelp))
 			return true
 		}
 		// An unknown slash command must not fall through to the main-scene
 		// free-text handler (where, after a plan exists, it would be sent to
 		// the LLM as a revision request).
-		bc.Reply(ttext(bc, "unknown", defaultUnknown))
+		bc.Reply(ttext(bc, "coach.unknown", defaultUnknown))
 		return true
 	}
 
@@ -474,9 +481,13 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 		t.showMain(bc)
 		return true
 	case labelBack:
-		if stepOf(bc) == stepEdit {
+		switch stepOf(bc) {
+		case stepEdit:
 			t.showSummary(bc)
-		} else {
+		case stepSportOther:
+			setStep(bc, stepSport)
+			t.prompt(bc, stepSport)
+		default:
 			t.showMain(bc)
 		}
 		return true
@@ -495,7 +506,7 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 	case stepGender:
 		v, ok := parseGender(text)
 		if !ok {
-			bc.ReplyKBD(ttext(bc, "invalid.gender", defaultInvalidGender), genderRows)
+			bc.ReplyKBD(ttext(bc, "coach.invalid.gender", defaultInvalidGender), genderRows)
 			return true
 		}
 		t.answer(bc, "gender", v)
@@ -517,7 +528,7 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 	case stepGoal:
 		v, ok := parseGoal(text)
 		if !ok {
-			bc.ReplyKBD(ttext(bc, "invalid.choice", defaultInvalidChoice), goalRows)
+			bc.ReplyKBD(ttext(bc, "coach.invalid.choice", defaultInvalidChoice), goalRows)
 			return true
 		}
 		t.answer(bc, "goal", v)
@@ -525,7 +536,7 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 	case stepActivity:
 		v, ok := parseActivity(text)
 		if !ok {
-			bc.ReplyKBD(ttext(bc, "invalid.choice", defaultInvalidChoice), activityRows)
+			bc.ReplyKBD(ttext(bc, "coach.invalid.choice", defaultInvalidChoice), activityRows)
 			return true
 		}
 		t.answer(bc, "activity", v)
@@ -542,7 +553,7 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 	case stepEquipment:
 		v, ok := parseEquipment(text)
 		if !ok {
-			bc.ReplyKBD(ttext(bc, "invalid.choice", defaultInvalidChoice), equipmentRows)
+			bc.ReplyKBD(ttext(bc, "coach.invalid.choice", defaultInvalidChoice), equipmentRows)
 			return true
 		}
 		t.answer(bc, "equipment", v)
@@ -550,12 +561,12 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 	case stepSport:
 		if text == labelOtherSport {
 			setStep(bc, stepSportOther)
-			bc.ReplyKBD(ttext(bc, "ask.sport_other", defaultAskSportOther), [][]string{{labelBack}})
+			bc.ReplyKBD(ttext(bc, "coach.ask.sport_other", defaultAskSportOther), [][]string{{labelBack}})
 			return true
 		}
 		v, ok := parseSport(text)
 		if !ok {
-			bc.ReplyKBD(ttext(bc, "invalid.sport", defaultInvalidSport), sportRows)
+			bc.ReplyKBD(ttext(bc, "coach.invalid.sport", defaultInvalidSport), sportRows)
 			return true
 		}
 		t.answer(bc, "sport", v)
@@ -563,7 +574,7 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 	case stepSportOther:
 		v, ok := parseSport(text)
 		if !ok {
-			bc.ReplyKBD(ttext(bc, "invalid.sport", defaultInvalidSport), [][]string{{labelBack}})
+			bc.ReplyKBD(ttext(bc, "coach.invalid.sport", defaultInvalidSport), [][]string{{labelBack}})
 			return true
 		}
 		t.answer(bc, "sport", v)
@@ -571,7 +582,7 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 	case stepLevel:
 		v, ok := parseLevel(text)
 		if !ok {
-			bc.ReplyKBD(ttext(bc, "invalid.choice", defaultInvalidChoice), levelRows)
+			bc.ReplyKBD(ttext(bc, "coach.invalid.choice", defaultInvalidChoice), levelRows)
 			return true
 		}
 		t.answer(bc, "level", v)
@@ -579,7 +590,7 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 	case stepHealth:
 		v, ok := parseHealth(text)
 		if !ok {
-			bc.ReplyKBD(ttext(bc, "invalid.health", defaultInvalidHealth), healthRows)
+			bc.ReplyKBD(ttext(bc, "coach.invalid.health", defaultInvalidHealth), healthRows)
 			return true
 		}
 		t.answer(bc, "health", v)
@@ -601,11 +612,11 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 		case labelRetry:
 			t.retry(bc)
 		default:
-			bc.ReplyKBD(ttext(bc, "llm.error", defaultLLMError), errorRows)
+			bc.ReplyKBD(ttext(bc, "coach.llm.error", defaultLLMError), errorRows)
 		}
 
 	case stepGenerating:
-		bc.Reply(fill(ttext(bc, "generating", defaultGenerating),
+		bc.Reply(fill(ttext(bc, "coach.generating", defaultGenerating),
 			"sport", pStr(profileOf(bc), "sport")))
 
 	default:
@@ -624,7 +635,8 @@ func (t *Template) resetOnboarding(bc *engine.BotContext) {
 	data["step"] = stepGender
 	bc.State["scene"] = "coach"
 	bc.SaveState()
-	bc.ReplyKBD(ttext(bc, "welcome", defaultWelcome), genderRows)
+	text := ttext(bc, "coach.welcome", defaultWelcome) + "\n\n" + ttext(bc, "coach.ask.gender", defaultAskGender)
+	bc.ReplyKBD(text, genderRows)
 }
 
 // resumeOnboarding prompts the first unanswered field (or the saved step).
@@ -681,30 +693,30 @@ func fieldMissing(p map[string]any, step string) bool {
 func (t *Template) prompt(bc *engine.BotContext, step string) {
 	switch step {
 	case stepGender:
-		bc.ReplyKBD(ttext(bc, "ask.gender", defaultAskGender), genderRows)
+		bc.ReplyKBD(ttext(bc, "coach.ask.gender", defaultAskGender), genderRows)
 	case stepAge:
-		bc.ReplyKBD(ttext(bc, "ask.age", defaultAskAge), [][]string{{labelHome}})
+		bc.ReplyKBD(ttext(bc, "coach.ask.age", defaultAskAge), [][]string{{labelHome}})
 	case stepHeight:
-		bc.ReplyKBD(ttext(bc, "ask.height", defaultAskHeight), [][]string{{labelHome}})
+		bc.ReplyKBD(ttext(bc, "coach.ask.height", defaultAskHeight), [][]string{{labelHome}})
 	case stepWeight:
-		bc.ReplyKBD(ttext(bc, "ask.weight", defaultAskWeight), [][]string{{labelHome}})
+		bc.ReplyKBD(ttext(bc, "coach.ask.weight", defaultAskWeight), [][]string{{labelHome}})
 	case stepGoal:
-		bc.ReplyKBD(ttext(bc, "ask.goal", defaultAskGoal), goalRows)
+		bc.ReplyKBD(ttext(bc, "coach.ask.goal", defaultAskGoal), goalRows)
 	case stepActivity:
-		bc.ReplyKBD(ttext(bc, "ask.activity", defaultAskActivity), activityRows)
+		bc.ReplyKBD(ttext(bc, "coach.ask.activity", defaultAskActivity), activityRows)
 	case stepDays:
-		bc.ReplyKBD(ttext(bc, "ask.days", defaultAskDays), dayRows)
+		bc.ReplyKBD(ttext(bc, "coach.ask.days", defaultAskDays), dayRows)
 	case stepEquipment:
-		bc.ReplyKBD(ttext(bc, "ask.equipment", defaultAskEquipment), equipmentRows)
+		bc.ReplyKBD(ttext(bc, "coach.ask.equipment", defaultAskEquipment), equipmentRows)
 	case stepSport:
-		bc.ReplyKBD(ttext(bc, "ask.sport", defaultAskSport), sportRows)
+		bc.ReplyKBD(ttext(bc, "coach.ask.sport", defaultAskSport), sportRows)
 	case stepSportOther:
-		bc.ReplyKBD(ttext(bc, "ask.sport_other", defaultAskSportOther), [][]string{{labelBack}})
+		bc.ReplyKBD(ttext(bc, "coach.ask.sport_other", defaultAskSportOther), [][]string{{labelBack}})
 	case stepLevel:
-		bc.ReplyKBD(fill(ttext(bc, "ask.level", defaultAskLevel),
+		bc.ReplyKBD(fill(ttext(bc, "coach.ask.level", defaultAskLevel),
 			"sport", pStr(profileOf(bc), "sport")), levelRows)
 	case stepHealth:
-		bc.ReplyKBD(ttext(bc, "ask.health", defaultAskHealth), healthRows)
+		bc.ReplyKBD(ttext(bc, "coach.ask.health", defaultAskHealth), healthRows)
 	case stepSummary:
 		t.showSummary(bc)
 	case stepEdit:
@@ -745,7 +757,7 @@ func (t *Template) answerNumber(bc *engine.BotContext, key, text string, min, ma
 }
 
 func (t *Template) invalidNumber(bc *engine.BotContext, label string, min, max int, example string) {
-	msg := fill(ttext(bc, "invalid.number", defaultInvalidNumber),
+	msg := fill(ttext(bc, "coach.invalid.number", defaultInvalidNumber),
 		"field", label,
 		"min", strconv.Itoa(min),
 		"max", strconv.Itoa(max),
@@ -796,7 +808,7 @@ func (t *Template) showSummary(bc *engine.BotContext) {
 	setEditing(bc, false)
 	setStep(bc, stepSummary)
 	p := profileOf(bc)
-	msg := fill(ttext(bc, "summary", defaultSummary),
+	msg := fill(ttext(bc, "coach.summary", defaultSummary),
 		"gender", pStr(p, "gender"),
 		"age", strconv.Itoa(pInt(p, "age")),
 		"height", strconv.Itoa(pInt(p, "height")),
@@ -820,14 +832,14 @@ func (t *Template) handleSummary(bc *engine.BotContext, text string) {
 	case labelRestart, labelNewPlan:
 		t.resetOnboarding(bc)
 	default:
-		bc.ReplyKBD(ttext(bc, "invalid.choice", defaultInvalidChoice), summaryRows)
+		bc.ReplyKBD(ttext(bc, "coach.invalid.choice", defaultInvalidChoice), summaryRows)
 	}
 }
 
 func (t *Template) showEditMenu(bc *engine.BotContext) {
 	setEditing(bc, false)
 	setStep(bc, stepEdit)
-	bc.ReplyKBD(ttext(bc, "edit.menu", defaultEditMenu), editRows)
+	bc.ReplyKBD(ttext(bc, "coach.edit.menu", defaultEditMenu), editRows)
 }
 
 func (t *Template) handleEdit(bc *engine.BotContext, text string) {
@@ -849,14 +861,14 @@ func (t *Template) handleEdit(bc *engine.BotContext, text string) {
 			return
 		}
 	}
-	bc.ReplyKBD(ttext(bc, "invalid.choice", defaultInvalidChoice), editRows)
+	bc.ReplyKBD(ttext(bc, "coach.invalid.choice", defaultInvalidChoice), editRows)
 }
 
 // --- main menu / plan / revision ---
 
 func (t *Template) showMain(bc *engine.BotContext) {
 	setStep(bc, stepMain)
-	bc.ReplyKBD(ttext(bc, "main", defaultMain), mainRows(bc))
+	bc.ReplyKBD(ttext(bc, "coach.main", defaultMain), mainRows(bc))
 }
 
 func mainRows(bc *engine.BotContext) [][]string {
@@ -884,11 +896,11 @@ func (t *Template) showPlanOrPrompt(bc *engine.BotContext) {
 func (t *Template) sendPlan(bc *engine.BotContext, plan string) {
 	setStep(bc, stepMain)
 	t.sendPlanChunks(bc, plan)
-	bc.ReplyKBD(ttext(bc, "plan.ready", defaultPlanReady), mainRows(bc))
+	bc.ReplyKBD(ttext(bc, "coach.plan.ready", defaultPlanReady), mainRows(bc))
 }
 
 func (t *Template) sendPlanChunks(bc *engine.BotContext, plan string) {
-	title := fill(ttext(bc, "plan.title", defaultPlanTitle),
+	title := fill(ttext(bc, "coach.plan.title", defaultPlanTitle),
 		"sport", pStr(profileOf(bc), "sport"))
 	text := strings.TrimSpace(title + "\n\n" + plan)
 	for _, chunk := range splitMessage(text, 3800) {
@@ -910,7 +922,7 @@ func (t *Template) handleMain(bc *engine.BotContext, text string) {
 	case labelBuildPlan, labelStartAnswers:
 		t.resumeOnboarding(bc)
 	case labelHelp:
-		bc.Reply(ttext(bc, "help", defaultHelp))
+		bc.Reply(ttext(bc, "coach.help", defaultHelp))
 	default:
 		// Free text after a plan is treated as a revision request, which is
 		// exactly how users ask for «فشار خون دارم» adjustments.
@@ -918,17 +930,17 @@ func (t *Template) handleMain(bc *engine.BotContext, text string) {
 			t.generate(bc, text, true)
 			return
 		}
-		bc.ReplyKBD(ttext(bc, "unknown", defaultUnknown), mainRows(bc))
+		bc.ReplyKBD(ttext(bc, "coach.unknown", defaultUnknown), mainRows(bc))
 	}
 }
 
 func (t *Template) askRevision(bc *engine.BotContext) {
 	if plan, _ := stateData(bc)["plan"].(string); strings.TrimSpace(plan) == "" {
-		bc.ReplyKBD(ttext(bc, "no.plan", defaultNoPlan), mainRows(bc))
+		bc.ReplyKBD(ttext(bc, "coach.no.plan", defaultNoPlan), mainRows(bc))
 		return
 	}
 	setStep(bc, stepRevision)
-	bc.ReplyKBD(ttext(bc, "ask.revision", defaultAskRevision), revisionRows)
+	bc.ReplyKBD(ttext(bc, "coach.ask.revision", defaultAskRevision), revisionRows)
 }
 
 func (t *Template) retry(bc *engine.BotContext) {
@@ -1007,12 +1019,12 @@ func (t *Template) generate(bc *engine.BotContext, revision string, isRevision b
 	client, _ := bc.Data["llm"].(*llm.Client)
 	if client == nil || !client.Enabled() {
 		setStep(bc, stepError)
-		bc.ReplyKBD(ttext(bc, "llm.disabled", defaultLLMDisabled), errorRows)
+		bc.ReplyKBD(ttext(bc, "coach.llm.disabled", defaultLLMDisabled), errorRows)
 		return
 	}
 
 	setStep(bc, stepGenerating)
-	bc.Reply(fill(ttext(bc, "generating", defaultGenerating),
+	bc.Reply(fill(ttext(bc, "coach.generating", defaultGenerating),
 		"sport", pStr(p, "sport")))
 
 	out, err := client.Chat(context.Background(), systemPrompt, []llm.Message{{
@@ -1022,14 +1034,14 @@ func (t *Template) generate(bc *engine.BotContext, revision string, isRevision b
 	if err != nil {
 		log.Printf("[coach] llm: %v", err)
 		setStep(bc, stepError)
-		bc.ReplyKBD(ttext(bc, "llm.error", defaultLLMError), errorRows)
+		bc.ReplyKBD(ttext(bc, "coach.llm.error", defaultLLMError), errorRows)
 		return
 	}
 	plan := sanitizePlan(out)
 	if plan == "" {
 		log.Printf("[coach] llm returned an empty plan")
 		setStep(bc, stepError)
-		bc.ReplyKBD(ttext(bc, "llm.error", defaultLLMError), errorRows)
+		bc.ReplyKBD(ttext(bc, "coach.llm.error", defaultLLMError), errorRows)
 		return
 	}
 
@@ -1038,7 +1050,7 @@ func (t *Template) generate(bc *engine.BotContext, revision string, isRevision b
 	delete(data, "revision")
 	setStep(bc, stepMain)
 	t.sendPlanChunks(bc, plan)
-	bc.ReplyKBD(ttext(bc, "plan.ready", defaultPlanReady), mainRows(bc))
+	bc.ReplyKBD(ttext(bc, "coach.plan.ready", defaultPlanReady), mainRows(bc))
 }
 
 // --- parsing ---
@@ -1227,11 +1239,11 @@ func parseHealth(s string) (string, bool) {
 	if len([]rune(s)) > 500 {
 		return "", false
 	}
-	switch strings.ToLower(s) {
+	// Only an explicit "nothing" answer counts as healthy; a substring check
+	// would misread «فشار خون ندارم ولی زانو درد دارم» as no limitation.
+	clean := strings.ToLower(strings.Trim(s, " .!?؟،,؛;"))
+	switch clean {
 	case "-", "ندارم", "هیچ", "سالم", "خیر", "no", "none", "هیچ موردی ندارم", "موردی ندارم":
-		return "ندارد", true
-	}
-	if strings.Contains(s, "ندارم") && len([]rune(s)) < 40 {
 		return "ندارد", true
 	}
 	return s, true

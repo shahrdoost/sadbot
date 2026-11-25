@@ -426,6 +426,21 @@ func TestParseNumberPersianFormats(t *testing.T) {
 	}
 }
 
+func TestParseHealthKeepsConditions(t *testing.T) {
+	cases := map[string]string{
+		"ندارم":            "ندارد",
+		"هیچ موردی ندارم.": "ندارد",
+		"فشار خون ندارم ولی زانو درد دارم": "فشار خون ندارم ولی زانو درد دارم",
+		"دیسک کمر دارم":                    "دیسک کمر دارم",
+	}
+	for input, want := range cases {
+		got, ok := parseHealth(input)
+		if !ok || got != want {
+			t.Errorf("parseHealth(%q) = %q,%v want %q", input, got, ok, want)
+		}
+	}
+}
+
 func TestUnknownCommandAfterPlanDoesNotCallLLM(t *testing.T) {
 	stub := &llmStub{}
 	eng, sender, _, bot := newFixture(t, stub)
