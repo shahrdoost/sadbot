@@ -119,6 +119,11 @@ var promoMarkers = []string{
 	// legitimate use for «تبانی», and «کانال زیر» is a CTA to another channel
 	// (the link itself is stripped, so the phrase is the remaining signal).
 	"تبانی", "کانال زیر",
+	// signal/forex-channel join ads (reported 2026-11-25 on @mr_trader_here:
+	// «تو چنل فارکسمون عضو بشین … سیگنال‌های رایگان استفاده کنید»). "چنل" is
+	// the colloquial spelling of "channel" and shows up only in CTAs.
+	"چنل", "عضو بشین", "عضو بشن", "عضو بشو",
+	"سیگنال رایگان", "سیگنال‌های رایگان",
 }
 
 // promoText normalizes text for ad matching: lowercase, ZWNJ removed, Arabic
@@ -178,6 +183,10 @@ var promoPatterns = []*regexp.Regexp{
 	// fixed-result copy: «نتیجه دقیق صد درصدی»، «صد درصدی برد»
 	regexp.MustCompile(`(?:نتیجه|پیش‌بینی)[^\n]{0,20}صد\s*درصد`),
 	regexp.MustCompile(`صد\s*درصدی[^\n]{0,25}(?:لیگ|بازی|شرط|نتیجه|برد)`),
+	// free-signal / free-analysis bait: «رایگان داره تحلیل و سیگنال میده»,
+	// «سیگنال‌های رایگان»
+	regexp.MustCompile(`(?:سیگنال|تحلیل|عضویت)[^\n]{0,20}رایگان`),
+	regexp.MustCompile(`رایگان[^\n]{0,25}(?:سیگنال|تحلیل)`),
 }
 
 func containsAny(s string, subs []string) bool {

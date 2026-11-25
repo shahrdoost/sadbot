@@ -321,6 +321,11 @@ func (c *Collector) processMessage(ctx context.Context, botID uuid.UUID, account
 		return
 	}
 	cleaned = attachProxyLinks(cleaned, m.ProxyURLs)
+	// a post with no body left is junk: a source photo plus the brand footer
+	// alone is not content («اینم متن بدرد نخوریه» — reported 2026-11-25)
+	if strings.TrimSpace(cleaned) == "" {
+		return
+	}
 	// the brand promo line rides on every post — both the card caption and
 	// the text-only path read from CleanedText (append BEFORE the caption
 	// trim so a long post can't push it off the end)

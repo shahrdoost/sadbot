@@ -644,6 +644,11 @@ func TestLooksLikePromo(t *testing.T) {
 		// reported 2026-11-25 (again) on @mr_vpn_here: a match-fixing betting
 		// tip that points at another channel
 		"تبانی لو رفته از لیگ برتر ایران🇮🇷\n🚀نتیجه دقیق صد درصدی از منبع معتبر که لیمیت داشت 5.7 دلار خودم 10 بار این شرطو ثبت کردم✅\n5 میل خریدم بصورت رایگان براتون آپلود کردم تو کانال زیر👇g4🅰",
+		// reported 2026-11-25 on @mr_trader_here: three signal/forex-channel
+		// join ads (free signals / «تو چنل فارکسمون عضو بشین»)
+		"بچه ها براتون پیشنهاد میکنم که حتما تو چنل فارکسمون عضو بشین و از سیگنال های رایگان استفاده کنید.\nبعدا ازم تشکر میکنید❤️😉",
+		"دوستانی که دنبال سیگنال طلا و فارکس هستن ، در چنل فارکسمون عضو بشن‼️👇🏼",
+		"دمش گرم رایگان داره تحلیل و سیگنال میده ☄️⚡️",
 	}
 	for _, s := range promo {
 		if !looksLikePromo(s) {
@@ -901,6 +906,41 @@ func TestCollectorRebrandsSourceCredit(t *testing.T) {
 	}
 	if !strings.Contains(caption, "SPK/ 4H") {
 		t.Errorf("analysis body lost: %q", caption)
+	}
+}
+
+// TestCollectorDropsEmptyBody: a source photo whose text strips down to
+// nothing must not publish an image that carries only the brand footer
+// (user: «اینم متن بدرد نخوریه», 2026-11-25).
+func TestCollectorDropsEmptyBody(t *testing.T) {
+	c, store, side, l, _, p, _ := newTestCollector(t)
+	l.replies = []string{"https://example.com/some/path @someone_else"}
+	c.SetPricesFunc(func(uuid.UUID) map[string]any {
+		return map[string]any{
+			"content_account_id":  "acc1",
+			"content_channel":     "@mr_trader_here",
+			"content_folder":      "Crypto",
+			"content_publish_via": "sidecar",
+			"content_min_length":  10,
+			"brand_handle":        "@mr_trader_here",
+			"brand_name_fa":       "آقای تریدر",
+		}
+	})
+	side.messages["-100111"] = []tgsidecar.Message{{
+		ID:    70,
+		Text:  "https://example.com/some/path @someone_else",
+		Media: tgsidecar.Media{Kind: "photo"},
+	}}
+	c.Tick(context.Background())
+
+	if len(side.sentMeta) != 0 {
+		t.Fatalf("empty-body post published: %+v", side.sentMeta)
+	}
+	if len(p.calls) != 0 {
+		t.Fatalf("empty-body card rendered: %+v", p.calls)
+	}
+	if len(store.posts) != 0 {
+		t.Fatalf("empty-body post must not be recorded, got %+v", store.posts)
 	}
 }
 

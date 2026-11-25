@@ -70,6 +70,7 @@ SIGS = [
     ("toobit-giveaway", lambda t: ("toobit" in t or "توبیت" in t) and ("جایزه" in t or "کوپن" in t or "بونس" in t)),
     ("trading-course", lambda t: "نقشه سودگیری" in t or "ربات نوسان" in t),
     ("match-fixing", lambda t: "تبانی" in t or ("صد درصد" in t and "شرط" in t)),
+    ("signal-channel-join", lambda t: ("چنل" in t and "عضو" in t) or "سیگنال رایگان" in t or ("رایگان" in t and ("سیگنال" in t or "تحلیل" in t))),
 ]
 
 # standalone source-credit lines, e.g. «اختصاصی از تیم طوفان 🌪 TOFAN CHANNEL»
@@ -154,6 +155,12 @@ async def scrub_account(acc: str) -> None:
             first = raw.strip().splitlines()[0][:70] if raw.strip() else "<no text>"
             if m.id in DELETE_IDS:
                 hits.append((m.id, "explicit-id", first))
+                continue
+            # a post whose whole body is the brand footer is junk (the source
+            # text was only links/branding) — «اینم متن بدرد نخوریه»
+            body = [ln for ln in raw.splitlines() if ln.strip() and not FOOTER_RE.match(ln)]
+            if raw.strip() and not body:
+                hits.append((m.id, "empty-body", "<footer only>"))
                 continue
             matched = None
             for name, fn in SIGS:
