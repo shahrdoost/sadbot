@@ -631,6 +631,16 @@ func TestLooksLikePromo(t *testing.T) {
 		// paid course/trading-bot pitch
 		"🌪جشن شکرگزاری Toobit؛ ۳۵۰,۰۰۰ دلار جایزه!🌪\n🙂زمان برگزاری: ۱۲ تا ۳۰ نوامبر ۲۰۲۶\n🙂 توبیت به مناسبت جشن شکرگزاری، مجموعاً ۳۵۰ هزار USDT جایزه برای کاربران در نظر گرفته! 🙂\n☄️فرقی نمی‌کنه تازه‌وارد باشید یا تریدر حرفه‌ای؛ فرصت دریافت جایزه برای همه فراهمه:\n🙂 کاربران جدید: تا ۱۰۰ USDT\n☄️ تریدرهای فیوچرز: تا ۱,۰۰۰ USDT\n🙂 کاربران غیرفعال: کوپن پوزیشن ۱۰۰ دلاری\n☄️ محصولات اندوخته: تا ۲۰۰ USDT اعتبار\n🙂 فعالیت در شبکه‌های اجتماعی: شانس دریافت بونس\n🙂ثبت‌نام در رویداد:",
 		"🔹 نقشه سودگیری تا شب عید!\n🔹 چرا امسال سال نوسانگیری هست؟\n🔹چرا امسال سال هولد نیست؟\n🔹 دو بازار طلایی که بیشترین سودو تا شب عید میدن کدومان؟\n🔹 اصول نوسان‌گیری و مدیریت سرمایه چیه؟\nبا هیچ دارایی‌ای ازدواج نکن! این ویس رو تا آخر گوش بده. 👍\nربات نوسان گیری روزانه:\n〰️ | Analyze smarter , trade sharper.",
+		// same channel, historical source-team funnels and sponsored hype
+		// (found in the 2026-11-25 channel scan)
+		"🌪 عضویت اختصاصی CIP TOFAN باز شد! 🌪\n🌪 تحلیل اختصاصی  | 🌪سیگنال حرفه‌ای  | 🌪پشتیبانی ویژه",
+		"🌪 آموزش ورود به CIP طوفان ترید 🙂\n🙂 اگه تو هم می‌خوای به جمع اعضای CIP بپیوندی، از طریق ربات مراحل رو دنبال کن",
+		"🌪 وقتشه حرفه‌ای‌تر وارد بازار بشی!🙂\n🌪   عضویت VIP رایگان طوفان باز شد!🌪\n☄️ سیگنال‌های اختصاصی\n🙂 بدون پرداخت هزینه، ظرفیت محدود!",
+		"🚀 ۶ آلت‌کوین با پتانسیل رشد ۵ تا ۱۰ برابری!\n✔️ به کمک صرافی توبیت، ۶ آلت‌کوین مستعد شناسایی کردیم.\nاین پست ۲۵۰ تا قلب بگیره یک وویس مهم میزارم 👍",
+		"🧠سهام آنتروپیک در توبیت لیست شد.\n✔️ این سهام داخل توبیت لیست شد و میتونیم معامله کنیم.\nراستی صرافی توبیت یک رویداد جذاب ۲,۵۰۰ دلاری گذاشته💵",
+		"📌مرحله سوم) انتقال‌به‌صرافی Toobit\nبعد BNB هامون رو به صرافی خارجی که پیشنهاد من قطعا صرافی توبیت هست میفرستیم",
+		"🌪  آموزش بخش فیوچرز صرافی توبیت با طوفان ترید 🙂\n☄️  توی این آموزش، با بخش فیوچرز صرافی توبیت آشنا می‌شی",
+		"🎁 ثبت‌نام در صرافی توبیت از طریق لینک اختصاصی مجموعه اخبار + ۵۰٪ تخفیف کارمزد معاملاتی",
 	}
 	for _, s := range promo {
 		if !looksLikePromo(s) {
@@ -658,6 +668,11 @@ func TestLooksLikePromo(t *testing.T) {
 		// analysis that only carries a source credit must pass the ad gate
 		// and be rebranded instead (rebrandCredit)
 		"🌪 Analysis 🌪\n\n🌪SPK/ 4H 🔜\n〰〰〰〰〰\n\n🌪 بالای باکس تثبیت بده صعودی میشه ‼️\n🌪🌪🌪🌪\n\nاختصاصی از تیم طوفان 🌪        TOFAN CHANNEL",
+		// «طوفان» as an ordinary word in market news must not trip the gate
+		"🔸#یورو: تلاش برای عبور از طوفان دلار و ریسک اعتباری فرانسه\nاعتماد کسب‌وکار در منطقه یورو با وجود افزایش قیمت انرژی مقاوم باقی مانده است",
+		// an analysis credited to a foreign team passes the gate and is
+		// rebranded by rebrandCredit instead (English credit line)
+		"BTC 4h analysis 💰 by eman from TOFAN TEAM 🌪",
 	}
 	for _, s := range keep {
 		if looksLikePromo(s) {
@@ -700,6 +715,28 @@ func TestRebrandCredit(t *testing.T) {
 	keep := "این گزارش اختصاصی از تیم تحلیل ماست و ادامه دارد."
 	if got := rebrandCredit(keep, "آقای تریدر"); got != keep {
 		t.Errorf("mid-sentence text was rewritten: %q", got)
+	}
+
+	// inline English credit: «BTC 4h analysis by eman from TOFAN TEAM»
+	out4 := rebrandCredit("BTC 4h analysis 💰 by eman from TOFAN TEAM 🌪", "آقای تریدر")
+	if !strings.Contains(out4, "BTC 4h analysis") {
+		t.Errorf("english-credit body lost: %q", out4)
+	}
+	if !strings.Contains(out4, "اختصاصی از تیم آقای تریدر") {
+		t.Errorf("english-credit brand missing: %q", out4)
+	}
+	for _, bad := range []string{"TOFAN", "eman"} {
+		if strings.Contains(out4, bad) {
+			t.Errorf("english credit %q survived: %q", bad, out4)
+		}
+	}
+
+	// the appended credit must sit above the brand promo footer
+	out5 := rebrandCredit("BTC 4h analysis 💰 by eman from TOFAN TEAM 🌪\n\n@mr_trader_here ✅ آپدیت‌های روز را دنبال کنید", "آقای تریدر")
+	creditAt := strings.Index(out5, "اختصاصی از تیم آقای تریدر")
+	footerAt := strings.Index(out5, "@mr_trader_here")
+	if creditAt < 0 || footerAt < 0 || creditAt > footerAt {
+		t.Errorf("credit should precede the brand footer: %q", out5)
 	}
 }
 

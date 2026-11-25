@@ -169,26 +169,35 @@ cat deploy/e2e/explore_bots.py | /tmp/sb-ssh root@212.87.199.140 \
 | برای دیدن لاگ سوییپر | `docker logs sadbot-backend \| grep payment` |
 | لاگ حذف تبلیغ توسط گیت محتوا | `docker logs sadbot-backend \| grep 'promo/ad dropped'` — با `hit "…"` نشانهٔ برخوردکرده را می‌گوید |
 | حذف پست‌های تبلیغی از کانال | اول dry-run (پیش‌فرض): `cat deploy/ops/scrub_promo_posts.py \| /tmp/sb-ssh root@… "docker exec -i -e PYTHONPATH=/app -e SCRUB_LIMIT=2000 sadbot-tgsidecar python3 -"`؛ بعد از دیدن idها همان را با `-e APPLY=1` اجرا کنید |
+| دیدن متن چند پیام کانال (قبل از حذف) | `PREVIEW_CHANNEL=@mr_trader_here PREVIEW_IDS=3179,3948` یا `PREVIEW_GREP='طوفان\|TOFAN'` با `deploy/ops/preview_messages.py` |
+| اصلاح متن یک پیام | `EDIT_CHANNEL=… EDIT_ID=… EDIT_TEXT_B64=$(printf '%s' 'متن جدید' \| base64)` با `deploy/ops/edit_message.py` |
 
 ### پاکسازی پست‌های تبلیغی (`deploy/ops/scrub_promo_posts.py`)
 
 اسکریپت داخل کانتینر `sadbot-tgsidecar` اجرا می‌شود (از stdin پایپ می‌شود)، سشن MTProto را کپی می‌کند (سشن زنده قفل است)، پیام‌های کانال را اسکن و متن را با `norm` (حذف ZWNJ، تبدیل ي/ك عربی، ارقام فارسی/عربی به ASCII) نرمال می‌کند. امضاهای حذف: «بلک‌فرایدی»، «دربی بت»، «کسب سود روزانه با فوتبال»، Giveaway توبیت (`toobit/tوبیت` + جایزه/کوپن/بونس) و فروش دوره/ربات («نقشه سودگیری»/«ربات نوسان»).
 
-همچنین خط اعتبار منبع را بازنویسی می‌کند: «اختصاصی از تیم طوفان 🌪 TOFAN CHANNEL» → «اختصاصی از تیم {BRAND_CREDIT}» با `edit_message`؛ اگر `BRAND_CREDIT` خالی باشد خط حذف می‌شود.
+همچنین خط اعتبار منبع را بازنویسی می‌کند: «اختصاصی از تیم طوفان 🌪 TOFAN CHANNEL» → «اختصاصی از تیم {BRAND_CREDIT}» با `edit_message`؛ اگر `BRAND_CREDIT` خالی باشد خط حذف می‌شود. اعتبار انگلیسی درون‌خطی («BTC 4h analysis by eman from TOFAN TEAM») هم حذف و با اعتبار برند جایگزین می‌شود؛ اگر متن با خط تبلیغ برند تمام شود، اعتبار بالای آن درج می‌شود.
 
 - `SCRUB_LIMIT` — تعداد پیام آخر برای اسکن (پیش‌فرض ۳۰۰؛ برای پوشش چند هفته `2000` بدهید)
 - `SCRUB_CHANNEL` — پیش‌فرض `@mr_vpn_here` (برای کانال تریدر `@mr_trader_here`)
 - `BRAND_CREDIT` — نام فارسی برند برای بازنویسی اعتبار (مثلاً `آقای تریدر`)
+- `SCRUB_DELETE_IDS` — فهرست id صریح برای حذف، علاوه بر امضاها (برای کمپین‌هایی که امضا ندارند؛ اول با `preview_messages.py` متن‌شان را ببینید)
 - `APPLY` — پیش‌فرض `0` (dry-run)؛ برای حذف/ویرایش `APPLY=1`
 - جدول `content_posts` را **دست نزنید**؛ رکوردهای published همان dedup کالکتور هستند و حذفشان باعث بازانتشار همان پیام‌های منبع می‌شود.
 
-نمونهٔ اجرای واقعی (۲۰۲۶-۱۱-۲۵، `@mr_vpn_here`): ۴۰ پیام (۲۷+۱۲+۱) حذف شد و اسکن بعدی صفر مورد برگرداند. نمونهٔ کانال تریدر:
+ابزارهای همراه:
+
+- `deploy/ops/preview_messages.py` — فقط-خواندنی؛ با `PREVIEW_IDS=…` متن کامل چند پیام یا با `PREVIEW_GREP='طوفان|TOFAN|توبیت'` همهٔ پیام‌های ۲۰۰۰ پیام آخر که با regex می‌خوانند را نشان می‌دهد (برای تصمیم حذف/ویرایش قبل از `APPLY=1`).
+- `deploy/ops/edit_message.py` — ویرایش متن یک پیام با `EDIT_ID` و `EDIT_TEXT_B64` (base64 برای عبور امن از پوسته)؛ برای اصلاح موردی پس از اسکراب.
+
+نمونهٔ اجرای واقعی (۲۰۲۶-۱۱-۲۵، `@mr_vpn_here`): ۴۰ پیام (۲۷+۱۲+۱) حذف شد و اسکن بعدی صفر مورد برگرداند. نمونهٔ کانال تریدر (همان روز: ۱۳ حذف + ۱۳ ریبرند، اسکن دوم صفر):
 
 ```bash
 # روی سرور، از /opt/sadbot
 cd /opt/sadbot && docker exec -i -e PYTHONPATH=/app \
   -e SCRUB_CHANNEL=@mr_trader_here -e SCRUB_LIMIT=2000 \
   -e BRAND_CREDIT='آقای تریدر' -e APPLY=0 \
+  -e SCRUB_DELETE_IDS=2510,2511,2832,2833,3169,3179,3948,4022,4050,4158,4177,4329,4331 \
   sadbot-tgsidecar python3 - < deploy/ops/scrub_promo_posts.py
 ```
 

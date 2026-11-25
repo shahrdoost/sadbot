@@ -10,6 +10,8 @@ Behavior: copies each MTProto session (the live one is locked), scans the last
 SCRUB_LIMIT messages of the channel, matches the reported ad signatures after
 normalizing Persian spelling/digits, prints every match, then deletes them.
 Set APPLY=1 to actually delete (dry-run is the default).
+SCRUB_DELETE_IDS=1,2,3 deletes explicit ids in addition to signature matches
+(review them first with deploy/ops/preview_messages.py).
 
 It also rebrands a reposted analysis that credits another team: a line like
 «اختصاصی از تیم طوفان 🌪 TOFAN CHANNEL» is replaced with
@@ -34,6 +36,13 @@ CHANNEL = os.environ.get("SCRUB_CHANNEL", "@mr_vpn_here")
 SCAN_LIMIT = int(os.environ.get("SCRUB_LIMIT", "300"))
 APPLY = os.environ.get("APPLY", "0") == "1"
 BRAND_CREDIT = os.environ.get("BRAND_CREDIT", "").strip()
+# explicit ids to delete in addition to the signature matches, for one-off
+# cleanups of ads the signatures do not cover (reviewed with the preview tool)
+DELETE_IDS = {
+    int(x)
+    for x in os.environ.get("SCRUB_DELETE_IDS", "").replace(" ", "").split(",")
+    if x
+}
 
 FA = "۰۱۲۳۴۵۶۷۸۹"
 AR = "٠١٢٣٤٥٦٧٨٩"
@@ -66,25 +75,54 @@ SIGS = [
 ATTR_RE = re.compile(r"(?im)^[^\w\s]{0,4}\s*اختصاصی\s*(?:از\s*)?(?:تیم|کانال)[^\n]*$")
 # bare foreign channel/team line
 FOREIGN_RE = re.compile(r"(?m)^\s*[A-Z0-9][A-Z0-9 ._|/&-]{2,}\s+(?:CHANNEL|TEAM)\s*$")
+# inline English credit: «BTC 4h analysis by eman from TOFAN TEAM»
+EN_CREDIT_RE = re.compile(
+    r"\s*\b[Bb][Yy]\s+[A-Za-z0-9_.]+(?:\s+[A-Za-z0-9_.]+){0,2}\s+"
+    r"[Ff][Rr][Oo][Mm]\s+[A-Z][A-Z0-9 ._&-]*\s+[Tt][Ee][Aa][Mm]\b"
+)
+
+
+# the channel's own promo footer («@mr_trader_here ✅ آپدیت‌های روز …»)
+FOOTER_RE = re.compile(r"(?i)^\s*@\S+.*(?:دنبال|آپدیت|follow)")
+
+
+def insert_credit_before_footer(res: str, credit: str) -> str:
+    lines = res.splitlines()
+    idx = -1
+    for i in range(len(lines) - 1, -1, -1):
+        if lines[i].strip():
+            idx = i
+            break
+    if idx >= 0 and FOOTER_RE.match(lines[idx]):
+        lines[idx:idx] = [credit, ""]
+        return "\n".join(lines).strip()
+    return f"{res}\n\n{credit}"
 
 
 def rebrand_credit(text: str) -> tuple[str, bool]:
-    if "اختصاصی" not in text and not FOREIGN_RE.search(text):
-        return text, False
     credit = f"اختصاصی از تیم {BRAND_CREDIT}" if BRAND_CREDIT else ""
-    out, credited, changed = [], False, False
+    replaced = False
+    if EN_CREDIT_RE.search(text):
+        text = EN_CREDIT_RE.sub("", text).strip()
+        replaced = True
+    if not replaced and "اختصاصی" not in text and not FOREIGN_RE.search(text):
+        return text, False
+    out, credited = [], False
     for ln in text.splitlines():
         if ATTR_RE.match(ln):
-            changed = True
+            replaced = True
             if credit and not credited:
                 out.append(credit)
                 credited = True
             continue
         if FOREIGN_RE.match(ln):
-            changed = True
+            replaced = True
             continue
         out.append(ln)
-    return "\n".join(out).strip(), changed
+    res = re.sub(r"\n{3,}", "\n\n", "\n".join(out).strip())
+    if replaced and not credited and credit and res:
+        res = insert_credit_before_footer(res, credit)
+    return res, replaced
 
 
 async def scrub_account(acc: str) -> None:
@@ -112,11 +150,18 @@ async def scrub_account(acc: str) -> None:
         async for m in client.iter_messages(ent, limit=SCAN_LIMIT):
             raw = m.message or ""
             t = norm(raw)
+            first = raw.strip().splitlines()[0][:70] if raw.strip() else "<no text>"
+            if m.id in DELETE_IDS:
+                hits.append((m.id, "explicit-id", first))
+                continue
+            matched = None
             for name, fn in SIGS:
                 if fn(t):
-                    first = raw.strip().splitlines()[0][:70]
-                    hits.append((m.id, name, first))
+                    matched = name
                     break
+            if matched:
+                hits.append((m.id, matched, first))
+                continue
             new_text, changed = rebrand_credit(raw)
             if changed and new_text and new_text != raw.strip():
                 edits.append((m.id, new_text))

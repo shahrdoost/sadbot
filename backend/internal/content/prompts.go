@@ -37,7 +37,10 @@ Clean the following post:
   («جوین شید»، «زود جوین شید»، «مدت قرار گیری لینک ۲۰ دقیقه»),
   exchange giveaway/campaign copy (جایزه، کوپن، بونس، «ثبت‌نام در رویداد»,
   جشنواره، «۳۵۰,۰۰۰ دلار جایزه», giveaway), paid course/bot sales
-  (نقشه سودگیری، ربات نوسان‌گیری روزانه، «این ویس رو گوش بده»)
+  (نقشه سودگیری، ربات نوسان‌گیری روزانه، «این ویس رو گوش بده»),
+  private VIP/CIP membership funnels («عضویت در VIP»، «CIP TOFAN»،
+  «آموزش ورود به CIP»)، sponsored exchange hype («پیشنهاد من صرافی X»,
+  «پتانسیل رشد ۵ تا ۱۰ برابری»، «۲۵۰ تا قلب بگیره»)
 - Keep the actual news, analysis, numbers and facts — preserve meaning
 - Write natural, tidy Persian
 - Output ONLY the cleaned text. If nothing meaningful remains, output exactly: NO_CONTENT`
@@ -109,6 +112,8 @@ var promoMarkers = []string{
 	// course / trading-bot sales copy («نقشه سودگیری تا شب عید»،
 	// «ربات نوسان‌گیری روزانه»)
 	"نقشه سود", "ربات نوسان", "گوش بده",
+	// engagement bait on sponsored posts («این پست ۲۵۰ تا قلب بگیره»)
+	"قلب بگیره",
 }
 
 // promoText normalizes text for ad matching: lowercase, ZWNJ removed, Arabic
@@ -144,8 +149,8 @@ var promoPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?:یوتیوب|اسپاتیفای|ساندکلود|نتفلیکس)[^\n]{0,40}بدون\s*تبلیغات`),
 	// betting brands: «دربی بت» / «دربیبت»
 	regexp.MustCompile(`(?:دربی|پارس|بیگ|کینگ|شاه|لوتو|ملت)\s*بت\b`),
-	// prize/giveaway copy: «۳۵۰,۰۰۰ دلار جایزه»، «۳۵۰ هزار USDT جایزه»
-	regexp.MustCompile(`(?:جایزه|پاداش)[^\n]{0,30}(?:دلار|usdt|تومان|هزار|میلیون)`),
+	// prize/giveaway copy: «۳۵۰,۰۰۰ دلار جایزه»، «رویداد جذاب ۲,۵۰۰ دلاری»
+	regexp.MustCompile(`(?:جایزه|پاداش|رویداد)[^\n]{0,30}(?:دلار|usdt|تومان|هزار|میلیون)`),
 	regexp.MustCompile(`(?:دلار|usdt|تومان|هزار|میلیون)[^\n]{0,12}(?:جایزه|پاداش)`),
 	// «ثبت‌نام در رویداد/مسابقه/کمپین»
 	regexp.MustCompile(`ثبت\s*نام[^\n]{0,12}(?:رویداد|مسابقه|جشنواره|کمپین)`),
@@ -153,6 +158,15 @@ var promoPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?:جشن|جشنواره)[^\n]{0,25}(?:جایزه|پاداش|هدیه)`),
 	// course / bot sales: «نقشه سودگیری»، «ربات نوسان‌گیری روزانه»
 	regexp.MustCompile(`(?:نقشه|ربات|دوره|آموزش)[^\n]{0,15}(?:سودگیری|سود گیری|نوسان|سیگنال)`),
+	// private-service membership funnels: «عضویت اختصاصی CIP TOFAN باز شد»،
+	// «آموزش ورود به CIP»، «عضویت در VIP رایگان»
+	regexp.MustCompile(`(?:عضویت|ورود|ثبت\s*نام|تمایل)[^\n]{0,25}(?:cip|vip)\b`),
+	// pump bait: «پتانسیل رشد ۵ تا ۱۰ برابری»
+	regexp.MustCompile(`(?:پتانسیل\s*رشد|رشد)[^\n]{0,25}[0-9]+\s*(?:تا\s*[0-9]+\s*)?برابر`),
+	// sponsored recommendation: «پیشنهاد من قطعا صرافی توبیت هست»
+	regexp.MustCompile(`(?:پیشنهاد\s*من|پیشنهاد\s*ما)[^\n]{0,20}(?:صرافی|ربات|کانال)`),
+	// tutorial that funnels to an exchange: «آموزش بخش فیوچرز صرافی توبیت»
+	regexp.MustCompile(`آموزش[^\n]{0,30}صرافی`),
 }
 
 func containsAny(s string, subs []string) bool {
@@ -192,25 +206,62 @@ var attributionLineRe = regexp.MustCompile(`(?im)^[^\p{L}\p{N}\n]{0,4}\s*اخت�
 // ("TOFAN CHANNEL", "CRYPTO TEAM") left behind after the handle was stripped.
 var foreignChannelLineRe = regexp.MustCompile(`(?m)^\s*[A-Z0-9][A-Z0-9 ._|/&-]{2,}\s+(?:CHANNEL|TEAM)\s*$`)
 
+// englishCreditRe matches an inline English source credit such as
+// "BTC 4h analysis by eman from TOFAN TEAM": the body stays, the credit goes.
+var englishCreditRe = regexp.MustCompile(`\s*\b(?i:by)\s+[A-Za-z0-9_.]+(?:\s+[A-Za-z0-9_.]+){0,2}\s+(?i:from)\s+[A-Z][A-Z0-9 ._&-]*\s+(?i:TEAM)\b`)
+
+// brandFooterRe matches the channel's own promo footer line
+// («@mr_trader_here ✅ آپدیت‌های روز را دنبال کنید») so an appended credit
+// lands above it instead of after it.
+var brandFooterRe = regexp.MustCompile(`(?i)^\s*@\S+.*(?:دنبال|آپدیت|follow)`)
+
+// insertCreditBeforeFooter appends the credit line, keeping it above the
+// brand promo footer when the text already ends with one.
+func insertCreditBeforeFooter(res, credit string) string {
+	lines := strings.Split(res, "\n")
+	idx := -1
+	for i := len(lines) - 1; i >= 0; i-- {
+		if strings.TrimSpace(lines[i]) != "" {
+			idx = i
+			break
+		}
+	}
+	if idx >= 0 && brandFooterRe.MatchString(lines[idx]) {
+		tail := append([]string{credit, ""}, lines[idx:]...)
+		lines = append(lines[:idx], tail...)
+		return strings.TrimSpace(strings.Join(lines, "\n"))
+	}
+	return res + "\n\n" + credit
+}
+
 // rebrandCredit replaces a source channel's «اختصاصی از تیم X» credit with the
 // destination brand's own, so a repost cannot advertise the source team
 // (user: «باید بشه اختصاصی از تیم آقای ترید»). With no brand name configured
 // the credit line is dropped instead of publishing a foreign one. Bare foreign
-// channel-name lines are removed in both cases. Text without an attribution is
-// returned unchanged.
+// channel-name lines and inline English credits ("by … from … TEAM") are
+// removed in both cases. Text without an attribution is returned unchanged.
 func rebrandCredit(s, brandName string) string {
-	if s == "" || (!strings.Contains(s, "اختصاصی") && !foreignChannelLineRe.MatchString(s)) {
+	if s == "" {
 		return s
 	}
-	credit := strings.TrimSpace(brandName)
-	if credit != "" {
-		credit = "اختصاصی از تیم " + credit
+	credit := ""
+	if n := strings.TrimSpace(brandName); n != "" {
+		credit = "اختصاصی از تیم " + n
+	}
+	replaced := false
+	if englishCreditRe.MatchString(s) {
+		s = strings.TrimSpace(englishCreditRe.ReplaceAllString(s, ""))
+		replaced = true
+	}
+	if !replaced && !strings.Contains(s, "اختصاصی") && !foreignChannelLineRe.MatchString(s) {
+		return s
 	}
 	lines := strings.Split(s, "\n")
 	out := make([]string, 0, len(lines))
 	credited := false
 	for _, ln := range lines {
 		if attributionLineRe.MatchString(ln) {
+			replaced = true
 			if credit != "" && !credited {
 				out = append(out, credit)
 				credited = true
@@ -218,11 +269,16 @@ func rebrandCredit(s, brandName string) string {
 			continue
 		}
 		if foreignChannelLineRe.MatchString(ln) {
+			replaced = true
 			continue
 		}
 		out = append(out, ln)
 	}
-	return strings.TrimSpace(blankRunRe.ReplaceAllString(strings.Join(out, "\n"), "\n\n"))
+	res := strings.TrimSpace(blankRunRe.ReplaceAllString(strings.Join(out, "\n"), "\n\n"))
+	if replaced && !credited && credit != "" && res != "" {
+		res = insertCreditBeforeFooter(res, credit)
+	}
+	return res
 }
 
 // looksLikePromo is the deterministic guard behind the LLM: contests, VIP
