@@ -192,6 +192,8 @@ cat deploy/e2e/explore_bots.py | /tmp/sb-ssh root@212.87.199.140 \
 - `deploy/ops/repair_config_headers.py` — برمی‌گرداندن هدر «✅ اختصاصی کانال 🔱» روی پست‌های کانفیگی که با باگ ریبرندِ نسخهٔ اول خراب شده بودند (`REPAIR_IDS` = id پیام‌های **کانال**، نه پیام منبع).
 - `deploy/ops/botfather_token.py` — پیدا کردن توکن یک بات از چت BotFather (سشن MTProto)، با `BOFA_TARGET_NAME`؛ توکن چاپ نمی‌شود و فقط در `/tmp/botfather_token.json` داخل کانتینر نوشته می‌شود (بعد از استفاده پاک کنید).
 - `deploy/ops/bot_identity.py` — نام نمایشی/یوزرنیم تلگرامی یک بات (`BOT_USERNAME`) برای تأیید اینکه توکن به بات درست تعلق دارد.
+- `deploy/ops/botfather_setname.py` — تغییر نام نمایشی بات از طریق BotFather (`BOT_USERNAME`, `NEW_BOT_NAME`؛ با `BOFA_COMMAND=/setusername` برای یوزرنیم).
+- `deploy/ops/username_available.py` — چک آزاد/گرفته‌بودن یوزرنیم‌ها (`CHECK_USERNAMES=a,b`).
 
 نمونهٔ اجرای واقعی (۲۰۲۶-۱۱-۲۵، `@mr_vpn_here`): ۴۰ پیام (۲۷+۱۲+۱) حذف شد و اسکن بعدی صفر مورد برگرداند. نمونهٔ کانال تریدر (همان روز: ۱۳ حذف + ۱۳ ریبرند، اسکن دوم صفر):
 
