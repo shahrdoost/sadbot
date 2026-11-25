@@ -69,6 +69,7 @@ SIGS = [
     ("football-profit", lambda t: "کسب سود روزانه" in t and "فوتبال" in t),
     ("toobit-giveaway", lambda t: ("toobit" in t or "توبیت" in t) and ("جایزه" in t or "کوپن" in t or "بونس" in t)),
     ("trading-course", lambda t: "نقشه سودگیری" in t or "ربات نوسان" in t),
+    ("match-fixing", lambda t: "تبانی" in t or ("صد درصد" in t and "شرط" in t)),
 ]
 
 # standalone source-credit lines, e.g. «اختصاصی از تیم طوفان 🌪 TOFAN CHANNEL»

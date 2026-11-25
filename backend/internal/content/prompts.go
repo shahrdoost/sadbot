@@ -114,6 +114,11 @@ var promoMarkers = []string{
 	"نقشه سود", "ربات نوسان", "گوش بده",
 	// engagement bait on sponsored posts («این پست ۲۵۰ تا قلب بگیره»)
 	"قلب بگیره",
+	// match-fixing / fixed-result betting tips (reported 2026-11-25 on
+	// @mr_vpn_here: «تبانی لو رفته از لیگ برتر ایران»). A VPN channel has no
+	// legitimate use for «تبانی», and «کانال زیر» is a CTA to another channel
+	// (the link itself is stripped, so the phrase is the remaining signal).
+	"تبانی", "کانال زیر",
 }
 
 // promoText normalizes text for ad matching: lowercase, ZWNJ removed, Arabic
@@ -168,6 +173,11 @@ var promoPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?:پیشنهاد\s*من|پیشنهاد\s*ما)[^\n]{0,20}(?:صرافی|ربات|کانال)`),
 	// tutorial that funnels to an exchange: «آموزش بخش فیوچرز صرافی توبیت»
 	regexp.MustCompile(`آموزش[^\n]{0,30}صرافی`),
+	// betting slips: «این شرطو ثبت کردم»، «شرط رو بستم»
+	regexp.MustCompile(`شرط[^\n]{0,12}(?:ثبت|بستن|بستم|بنداز|زدن)`),
+	// fixed-result copy: «نتیجه دقیق صد درصدی»، «صد درصدی برد»
+	regexp.MustCompile(`(?:نتیجه|پیش‌بینی)[^\n]{0,20}صد\s*درصد`),
+	regexp.MustCompile(`صد\s*درصدی[^\n]{0,25}(?:لیگ|بازی|شرط|نتیجه|برد)`),
 }
 
 func containsAny(s string, subs []string) bool {
