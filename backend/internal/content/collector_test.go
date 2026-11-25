@@ -627,6 +627,10 @@ func TestLooksLikePromo(t *testing.T) {
 		// join CTA: the link is stripped before publishing, so the CTA is
 		// the only signal the gate can see
 		"🔥 کانفیگ رایگان امشب!\nبرای دریافت به کانال ما بپیوندید و روی لینک زیر کلیک کنید",
+		// reported 2026-11-25 on @mr_trader_here: exchange giveaway and a
+		// paid course/trading-bot pitch
+		"🌪جشن شکرگزاری Toobit؛ ۳۵۰,۰۰۰ دلار جایزه!🌪\n🙂زمان برگزاری: ۱۲ تا ۳۰ نوامبر ۲۰۲۶\n🙂 توبیت به مناسبت جشن شکرگزاری، مجموعاً ۳۵۰ هزار USDT جایزه برای کاربران در نظر گرفته! 🙂\n☄️فرقی نمی‌کنه تازه‌وارد باشید یا تریدر حرفه‌ای؛ فرصت دریافت جایزه برای همه فراهمه:\n🙂 کاربران جدید: تا ۱۰۰ USDT\n☄️ تریدرهای فیوچرز: تا ۱,۰۰۰ USDT\n🙂 کاربران غیرفعال: کوپن پوزیشن ۱۰۰ دلاری\n☄️ محصولات اندوخته: تا ۲۰۰ USDT اعتبار\n🙂 فعالیت در شبکه‌های اجتماعی: شانس دریافت بونس\n🙂ثبت‌نام در رویداد:",
+		"🔹 نقشه سودگیری تا شب عید!\n🔹 چرا امسال سال نوسانگیری هست؟\n🔹چرا امسال سال هولد نیست؟\n🔹 دو بازار طلایی که بیشترین سودو تا شب عید میدن کدومان؟\n🔹 اصول نوسان‌گیری و مدیریت سرمایه چیه؟\nبا هیچ دارایی‌ای ازدواج نکن! این ویس رو تا آخر گوش بده. 👍\nربات نوسان گیری روزانه:\n〰️ | Analyze smarter , trade sharper.",
 	}
 	for _, s := range promo {
 		if !looksLikePromo(s) {
@@ -651,11 +655,51 @@ func TestLooksLikePromo(t *testing.T) {
 		"🖥 سرور جدید\nServer: 1.2.3.4\nPort: 443\nSecret: aBcDeFgHiJkL",
 		"شرط لازم برای اجرای این توافق هنوز اعلام نشده است",
 		"اپلیکیشن تلگرام نسخهٔ جدیدش رو منتشر کرد",
+		// analysis that only carries a source credit must pass the ad gate
+		// and be rebranded instead (rebrandCredit)
+		"🌪 Analysis 🌪\n\n🌪SPK/ 4H 🔜\n〰〰〰〰〰\n\n🌪 بالای باکس تثبیت بده صعودی میشه ‼️\n🌪🌪🌪🌪\n\nاختصاصی از تیم طوفان 🌪        TOFAN CHANNEL",
 	}
 	for _, s := range keep {
 		if looksLikePromo(s) {
 			t.Errorf("must not flag promo for %q", s)
 		}
+	}
+}
+
+func TestRebrandCredit(t *testing.T) {
+	in := "🌪 Analysis 🌪\n\n🌪SPK/ 4H 🔜\n〰〰〰〰〰\n\n🌪 بالای باکس تثبیت بده صعودی میشه ‼️\n🌪🌪🌪🌪\n\nاختصاصی از تیم طوفان 🌪        TOFAN CHANNEL"
+	out := rebrandCredit(in, "آقای تریدر")
+	for _, bad := range []string{"طوفان", "TOFAN"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("foreign credit %q survived: %q", bad, out)
+		}
+	}
+	if !strings.Contains(out, "اختصاصی از تیم آقای تریدر") {
+		t.Errorf("brand credit missing: %q", out)
+	}
+	if !strings.Contains(out, "SPK/ 4H") || !strings.Contains(out, "باکس تثبیت") {
+		t.Errorf("analysis body lost: %q", out)
+	}
+
+	// no brand name → drop the foreign credit instead of publishing it
+	out2 := rebrandCredit("متن تحلیل\n\nاختصاصی از تیم طوفان\nادامه", "")
+	if strings.Contains(out2, "اختصاصی") || strings.Contains(out2, "طوفان") {
+		t.Errorf("credit survived without a brand name: %q", out2)
+	}
+	if !strings.Contains(out2, "متن تحلیل") || !strings.Contains(out2, "ادامه") {
+		t.Errorf("body lost without a brand name: %q", out2)
+	}
+
+	// a bare foreign channel line is dropped
+	out3 := rebrandCredit("تحلیل بازار\nTOFAN CHANNEL\nادامه", "آقای تریدر")
+	if strings.Contains(out3, "TOFAN") {
+		t.Errorf("bare foreign channel survived: %q", out3)
+	}
+
+	// «اختصاصی» inside a sentence is not an attribution line
+	keep := "این گزارش اختصاصی از تیم تحلیل ماست و ادامه دارد."
+	if got := rebrandCredit(keep, "آقای تریدر"); got != keep {
+		t.Errorf("mid-sentence text was rewritten: %q", got)
 	}
 }
 
@@ -713,8 +757,9 @@ func TestCollectorTextOnlyDropsPromo(t *testing.T) {
 
 // TestCollectorDropsReportedAds: the exact texts the user reported on
 // @mr_vpn_here — a sold ad slot and two betting promos (2026-11-11), then a
-// Black-Friday VPN sale, a «دربی بت» app ad and a football-profit ad
-// (2026-11-25) — must never publish, on the text path or the card path.
+// Black-Friday VPN sale, a «دربی بت» app ad and a football-profit ad, plus the
+// @mr_trader_here Toobit giveaway / course-bot pitch (2026-11-25) — must never
+// publish, on the text path or the card path.
 func TestCollectorDropsReportedAds(t *testing.T) {
 	ads := []string{
 		"Server: — YOUR PROXY HERE —\nPort: 443\nSecret: reserve your spot ↓\n\n👆 This is where your proxy could sit — a dedicated post at the time you pick.\n🎁 First slot 50% off.",
@@ -723,6 +768,9 @@ func TestCollectorDropsReportedAds(t *testing.T) {
 		"🖤🧨 بزرگ‌ترین فرصت خرید با تخفیف‌های ویژه بلک فرایدی!\n🎁 | تخفیف ویژه ۲۵ درصدی بدون محدودیت\nکد تخفیف: blackfriday\n🚨 | تخفیف فوق‌العاده ۶۰ درصدی، فقط برای ۵۰ نفر اول!\nکد تخفیف: blackfriday60\n💎 | یک سرویس حرفه‌ای، برای تمام نیازهای اینترنتی!\n🌍 | دسترسی به ۷ لوکیشن پرسرعت و پایدار\n🎬 | تجربه یوتیوب، اسپاتیفای و ساندکلود بدون تبلیغات مزاحم\n🖥 | دسترسی به تمام هوش مصنوعی ها بدون مشکل\n⏳ | ظرفیت تخفیف ویژه محدود است؛ فرصت رو از دست نده!\n🤖 | همین الان از ربات خرید کن:",
 		"📲 اپلیکشن رسمی سایت دربی بت\n🌐\n💰 امکان شارژ ریالی ، ووچر ، کریپتو در کمترین زمان ممکن 🔥",
 		"کسب سود روزانه ۱ تا ۲ میلیون با فوتبال💵\n⏳ فرصت محدوده؛ زود جوین شید، می‌خوام بردارمش 👇🔥\nمدت قرار گیری لینک تنها ۲۰ دقیقه",
+		// reported 2026-11-25 on @mr_trader_here
+		"🌪جشن شکرگزاری Toobit؛ ۳۵۰,۰۰۰ دلار جایزه!🌪\n🙂 توبیت به مناسبت جشن شکرگزاری، مجموعاً ۳۵۰ هزار USDT جایزه برای کاربران در نظر گرفته! 🙂\n☄️ تریدرهای فیوچرز: تا ۱,۰۰۰ USDT\n🙂 کاربران غیرفعال: کوپن پوزیشن ۱۰۰ دلاری\n🙂 فعالیت در شبکه‌های اجتماعی: شانس دریافت بونس\n🙂ثبت‌نام در رویداد:",
+		"🔹 نقشه سودگیری تا شب عید!\n🔹 چرا امسال سال نوسانگیری هست؟\n🔹 اصول نوسان‌گیری و مدیریت سرمایه چیه؟\nبا هیچ دارایی‌ای ازدواج نکن! این ویس رو تا آخر گوش بده. 👍\nربات نوسان گیری روزانه:",
 	}
 
 	// text-only path (the @mr_vpn_here shape)
@@ -768,6 +816,49 @@ func TestCollectorDropsReportedAds(t *testing.T) {
 	c2.Tick(context.Background())
 	if len(p2.calls) != 0 {
 		t.Fatalf("card path published an ad: %+v", p2.calls)
+	}
+}
+
+// TestCollectorRebrandsSourceCredit: an analysis repost that credits another
+// team («اختصاصی از تیم طوفان») must ship with the destination brand's credit
+// instead — user: «باید بشه اختصاصی از تیم آقای ترید».
+func TestCollectorRebrandsSourceCredit(t *testing.T) {
+	c, _, side, l, _, _, _ := newTestCollector(t)
+	analysis := "🌪 Analysis 🌪\n\n🌪SPK/ 4H 🔜\n〰〰〰〰〰\n\n🌪 بالای باکس تثبیت بده صعودی میشه ‼️\n🌪🌪🌪🌪\n\nاختصاصی از تیم طوفان 🌪        TOFAN CHANNEL"
+	l.replies = []string{analysis}
+	c.SetPublisherViaMeta(func(_ context.Context, _ uuid.UUID, _, channel, caption string, photos [][]byte, _ string) error {
+		side.sentMeta = append(side.sentMeta, publishCall{channel: channel, caption: caption, numPngs: len(photos)})
+		return nil
+	})
+	c.SetPricesFunc(func(uuid.UUID) map[string]any {
+		return map[string]any{
+			"content_account_id":  "acc1",
+			"content_channel":     "@mr_trader_here",
+			"content_folder":      "Crypto",
+			"content_publish_via": "sidecar",
+			"content_text_only":   true,
+			"content_min_length":  10,
+			"brand_handle":        "@mr_trader_here",
+			"brand_name_fa":       "آقای تریدر",
+		}
+	})
+	side.messages["-100111"] = []tgsidecar.Message{{ID: 50, Text: analysis}}
+	c.Tick(context.Background())
+
+	if len(side.sentMeta) != 1 {
+		t.Fatalf("want 1 publish, got %d (%+v)", len(side.sentMeta), side.sentMeta)
+	}
+	caption := side.sentMeta[0].caption
+	if !strings.Contains(caption, "اختصاصی از تیم آقای تریدر") {
+		t.Errorf("brand credit missing: %q", caption)
+	}
+	for _, bad := range []string{"طوفان", "TOFAN"} {
+		if strings.Contains(caption, bad) {
+			t.Errorf("foreign credit %q leaked: %q", bad, caption)
+		}
+	}
+	if !strings.Contains(caption, "SPK/ 4H") {
+		t.Errorf("analysis body lost: %q", caption)
 	}
 }
 

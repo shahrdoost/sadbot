@@ -34,7 +34,10 @@ Clean the following post:
   VPN/subscription service sales (سرویس حرفه‌ای، «۷ لوکیشن»، بدون تبلیغات،
   اپلیکیشن رسمی سایت), top-up/deposit methods (شارژ ریالی، ووچر، کریپتو، تتر),
   daily-profit promises (کسب سود روزانه، «۱ تا ۲ میلیون با فوتبال»), join CTAs
-  («جوین شید»، «زود جوین شید»، «مدت قرار گیری لینک ۲۰ دقیقه»)
+  («جوین شید»، «زود جوین شید»، «مدت قرار گیری لینک ۲۰ دقیقه»),
+  exchange giveaway/campaign copy (جایزه، کوپن، بونس، «ثبت‌نام در رویداد»,
+  جشنواره، «۳۵۰,۰۰۰ دلار جایزه», giveaway), paid course/bot sales
+  (نقشه سودگیری، ربات نوسان‌گیری روزانه، «این ویس رو گوش بده»)
 - Keep the actual news, analysis, numbers and facts — preserve meaning
 - Write natural, tidy Persian
 - Output ONLY the cleaned text. If nothing meaningful remains, output exactly: NO_CONTENT`
@@ -99,6 +102,13 @@ var promoMarkers = []string{
 	"شارژ ریالی", "شارژ با ووچر", "ووچر", "شارژ با کریپتو", "شارژ با تتر",
 	// app / service sales
 	"اپلیکیشن رسمی", "اپلیکیشن سایت",
+	// giveaway / campaign copy (reported 2026-11-25, @mr_trader_here: Toobit
+	// Thanksgiving 350k USDT giveaway)
+	"جشن شکرگزاری", "فرصت دریافت جایزه", "ثبت‌نام در رویداد", "ثبت نام در رویداد",
+	"کوپن", "بونس", "giveaway",
+	// course / trading-bot sales copy («نقشه سودگیری تا شب عید»،
+	// «ربات نوسان‌گیری روزانه»)
+	"نقشه سود", "ربات نوسان", "گوش بده",
 }
 
 // promoText normalizes text for ad matching: lowercase, ZWNJ removed, Arabic
@@ -134,6 +144,15 @@ var promoPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?:یوتیوب|اسپاتیفای|ساندکلود|نتفلیکس)[^\n]{0,40}بدون\s*تبلیغات`),
 	// betting brands: «دربی بت» / «دربیبت»
 	regexp.MustCompile(`(?:دربی|پارس|بیگ|کینگ|شاه|لوتو|ملت)\s*بت\b`),
+	// prize/giveaway copy: «۳۵۰,۰۰۰ دلار جایزه»، «۳۵۰ هزار USDT جایزه»
+	regexp.MustCompile(`(?:جایزه|پاداش)[^\n]{0,30}(?:دلار|usdt|تومان|هزار|میلیون)`),
+	regexp.MustCompile(`(?:دلار|usdt|تومان|هزار|میلیون)[^\n]{0,12}(?:جایزه|پاداش)`),
+	// «ثبت‌نام در رویداد/مسابقه/کمپین»
+	regexp.MustCompile(`ثبت\s*نام[^\n]{0,12}(?:رویداد|مسابقه|جشنواره|کمپین)`),
+	// exchange campaign: «جشن شکرگزاری ... جایزه»
+	regexp.MustCompile(`(?:جشن|جشنواره)[^\n]{0,25}(?:جایزه|پاداش|هدیه)`),
+	// course / bot sales: «نقشه سودگیری»، «ربات نوسان‌گیری روزانه»
+	regexp.MustCompile(`(?:نقشه|ربات|دوره|آموزش)[^\n]{0,15}(?:سودگیری|سود گیری|نوسان|سیگنال)`),
 }
 
 func containsAny(s string, subs []string) bool {
@@ -161,6 +180,49 @@ func stripSourceCredits(s string) string {
 		out = append(out, ln)
 	}
 	return strings.TrimSpace(strings.Join(out, "\n"))
+}
+
+// attributionLineRe matches a standalone source-credit line such as
+// «اختصاصی از تیم طوفان 🌪 TOFAN CHANNEL». The leading class allows an emoji
+// before the word; anchoring to the whole line keeps it from eating analysis
+// text that merely mentions «اختصاصی».
+var attributionLineRe = regexp.MustCompile(`(?im)^[^\p{L}\p{N}\n]{0,4}\s*اختصاصی\s*(?:از\s*)?(?:تیم|کانال)[^\n]*$`)
+
+// foreignChannelLineRe matches a bare foreign channel/team name line
+// ("TOFAN CHANNEL", "CRYPTO TEAM") left behind after the handle was stripped.
+var foreignChannelLineRe = regexp.MustCompile(`(?m)^\s*[A-Z0-9][A-Z0-9 ._|/&-]{2,}\s+(?:CHANNEL|TEAM)\s*$`)
+
+// rebrandCredit replaces a source channel's «اختصاصی از تیم X» credit with the
+// destination brand's own, so a repost cannot advertise the source team
+// (user: «باید بشه اختصاصی از تیم آقای ترید»). With no brand name configured
+// the credit line is dropped instead of publishing a foreign one. Bare foreign
+// channel-name lines are removed in both cases. Text without an attribution is
+// returned unchanged.
+func rebrandCredit(s, brandName string) string {
+	if s == "" || (!strings.Contains(s, "اختصاصی") && !foreignChannelLineRe.MatchString(s)) {
+		return s
+	}
+	credit := strings.TrimSpace(brandName)
+	if credit != "" {
+		credit = "اختصاصی از تیم " + credit
+	}
+	lines := strings.Split(s, "\n")
+	out := make([]string, 0, len(lines))
+	credited := false
+	for _, ln := range lines {
+		if attributionLineRe.MatchString(ln) {
+			if credit != "" && !credited {
+				out = append(out, credit)
+				credited = true
+			}
+			continue
+		}
+		if foreignChannelLineRe.MatchString(ln) {
+			continue
+		}
+		out = append(out, ln)
+	}
+	return strings.TrimSpace(blankRunRe.ReplaceAllString(strings.Join(out, "\n"), "\n\n"))
 }
 
 // looksLikePromo is the deterministic guard behind the LLM: contests, VIP

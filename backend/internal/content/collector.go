@@ -310,6 +310,16 @@ func (c *Collector) processMessage(ctx context.Context, botID uuid.UUID, account
 	if cleaned == "" && m.Media.Kind == "none" && len(m.ProxyURLs) == 0 {
 		return
 	}
+	// a repost must not credit (and thereby advertise) the source team —
+	// «اختصاصی از تیم طوفان» becomes the destination brand's own credit
+	creditName := brand.NameFA
+	if creditName == "" {
+		creditName = brand.NameEN
+	}
+	cleaned = rebrandCredit(cleaned, creditName)
+	if cleaned == "" && m.Media.Kind == "none" && len(m.ProxyURLs) == 0 {
+		return
+	}
 	cleaned = attachProxyLinks(cleaned, m.ProxyURLs)
 	// the brand promo line rides on every post — both the card caption and
 	// the text-only path read from CleanedText (append BEFORE the caption
