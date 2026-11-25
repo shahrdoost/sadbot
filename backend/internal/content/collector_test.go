@@ -673,6 +673,8 @@ func TestLooksLikePromo(t *testing.T) {
 		// an analysis credited to a foreign team passes the gate and is
 		// rebranded by rebrandCredit instead (English credit line)
 		"BTC 4h analysis 💰 by eman from TOFAN TEAM 🌪",
+		// an ordinary analyst projection is not pump bait
+		"تحلیل BTC: در صورت شکست مقاومت، پتانسیل رشد ۲ تا ۳ برابری وجود دارد",
 	}
 	for _, s := range keep {
 		if looksLikePromo(s) {

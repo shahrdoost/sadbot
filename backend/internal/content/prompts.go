@@ -161,8 +161,9 @@ var promoPatterns = []*regexp.Regexp{
 	// private-service membership funnels: «عضویت اختصاصی CIP TOFAN باز شد»،
 	// «آموزش ورود به CIP»، «عضویت در VIP رایگان»
 	regexp.MustCompile(`(?:عضویت|ورود|ثبت\s*نام|تمایل)[^\n]{0,25}(?:cip|vip)\b`),
-	// pump bait: «پتانسیل رشد ۵ تا ۱۰ برابری»
-	regexp.MustCompile(`(?:پتانسیل\s*رشد|رشد)[^\n]{0,25}[0-9]+\s*(?:تا\s*[0-9]+\s*)?برابر`),
+	// pump bait: «پتانسیل رشد ۵ تا ۱۰ برابری» — the first multiplier must be
+	// ≥3 so an ordinary «پتانسیل رشد ۲ تا ۳ برابری» projection is not blocked
+	regexp.MustCompile(`(?:پتانسیل\s*رشد|رشد)[^\n0-9]{0,12}(?:[3-9]|[0-9]{2})(?:\s*تا\s*[0-9]+)?\s*برابر`),
 	// sponsored recommendation: «پیشنهاد من قطعا صرافی توبیت هست»
 	regexp.MustCompile(`(?:پیشنهاد\s*من|پیشنهاد\s*ما)[^\n]{0,20}(?:صرافی|ربات|کانال)`),
 	// tutorial that funnels to an exchange: «آموزش بخش فیوچرز صرافی توبیت»
