@@ -97,6 +97,15 @@ const contentTabs: Array<{ key: Tab; label: string }> = [
   { key: 'config', label: '⚙️ تنظیمات و منو' },
 ]
 
+const coachTabs: Array<{ key: Tab; label: string }> = [
+  { key: 'users', label: '👥 کاربران' },
+  { key: 'activity', label: '📈 فعالیت' },
+  { key: 'settings', label: '🎛 تنظیمات عددی' },
+  { key: 'tickets', label: '📩 تیکت‌ها' },
+  { key: 'broadcast', label: '📣 اعلان' },
+  { key: 'config', label: '⚙️ تنظیمات و منو' },
+]
+
 const gameTabs: Array<{ key: Tab; label: string }> = [
   { key: 'game', label: '🎮 تنظیمات بازی' },
   { key: 'players', label: '👥 بازیکنان' },
@@ -128,6 +137,8 @@ function tabsFor(templateKey: string): Array<{ key: Tab; label: string }> {
     case 'faal':
     case 'anonychat':
       return [{ key: 'game', label: '🎮 تنظیمات' }, { key: 'config', label: '⚙️ تنظیمات و منو' }]
+    case 'coach':
+      return coachTabs
     default: return datingTabs
   }
 }

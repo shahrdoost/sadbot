@@ -21,6 +21,7 @@ const templateLabels: Record<string, string> = {
   faal: 'فال روزانه',
   anonychat: 'چت ناشناس',
   tapearn: 'تپ‌کلیک (کسب درآمد)',
+  coach: 'مربی هوشمند (برنامهٔ تمرینی AI)',
 }
 
 function StatusBadge({ bot }: { bot: Bot }) {
@@ -167,6 +168,7 @@ export default function BotsPage() {
                 <option value="faal">{templateLabels.faal}</option>
                 <option value="anonychat">{templateLabels.anonychat}</option>
                 <option value="tapearn">{templateLabels.tapearn}</option>
+                <option value="coach">{templateLabels.coach}</option>
               </select>
             </div>
             {mode === 'account' && (

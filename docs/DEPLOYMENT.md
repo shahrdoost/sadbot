@@ -110,7 +110,7 @@ cd /opt/sadbot && bash deploy/deploy.sh
 
 **بات‌ها بعد از deploy** (از ۲۰۲۶-۱۰-۱۸): دیگر استارت دستی لازم نیست — `StopAll` هنگام shutdown فقط context را کنسل میکند و `status` دیتابیس را دست نمیزند؛ پس بوت بعدی `StartRunningBots` همهٔ بات‌های `running` را خودش بالا میآورد. اگر بعد از deploy باتی مرده بود: `docker logs sadbot-backend | grep runtime` و `SELECT telegram_username, status FROM bots;` را چک کنید؛ در صورت نیاز `UPDATE bots SET status='running'` + ری‌استارت backend.
 
-**بات‌های فعال در production** (۲۰۲۶-۱۰-۲۵؛ وضعیت @ashnadbot ۲۰۲۶-۱۱-۱۳):
+**بات‌های فعال در production** (۲۰۲۶-۱۰-۲۵؛ وضعیت @ashnadbot ۲۰۲۶-۱۱-۱۳؛ مربی هوشمند ۲۰۲۶-۱۱-۲۶):
 
 | بات | یوزرنیم | قالب |
 |---|---|---|
@@ -125,6 +125,7 @@ cd /opt/sadbot && bash deploy/deploy.sh
 | چت ناشناس | @anonychatg_bot | anonychat |
 | تپ‌کلیک | @tapearnc_bot | tapearn |
 | فال روزانه | @faal_bakht_bot | faal |
+| مربی هوشمند من | @smartcoatch_bot | coach |
 
 **نکات اجرایی ثبت‌شده**:
 - خروجی rsync را **بیرون از پایپ** چک کنید (خطای گذرا SSH ممکن است در لوله پنهان شود و deploy روی کد قدیمی برود)؛ قبل از `deploy.sh` وجود فایلهای جدید روی سرور را grep بزنید — و بعد از build داخل خود کانتینر هم verify کنید: `docker exec sadbot-backend strings /app/sadbot | grep <نماد_جدید>`.

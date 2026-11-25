@@ -24,6 +24,7 @@ const (
 	TemplateFaal        = "faal"
 	TemplateAnonyChat   = "anonychat"
 	TemplateTapEarn     = "tapearn"
+	TemplateCoach       = "coach"
 )
 
 type Bot struct {

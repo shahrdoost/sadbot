@@ -90,6 +90,12 @@ var welcomeMenuSpec = []SettingField{
 	},
 }
 
+// coachSpec is the fitness-coach template's own settings.
+var coachSpec = []SettingField{
+	{Key: "coach_enabled", Label: "بات مربی فعال", Group: "general", Kind: "bool", Min: 0, Max: 1},
+	{Key: "coach_plan_days", Label: "طول برنامه (روز)", Group: "plan", Kind: "int", Min: 1, Max: 14},
+}
+
 // SettingsOf merges the current prices onto the field spec, returning the
 // merged view. Missing keys fall back to the spec's zero value.
 func SettingsOf(defaults []byte, current json.RawMessage) ([]SettingField, error) {
@@ -241,6 +247,8 @@ func SettingsForTemplate(templateKey string) []SettingField {
 		return duelSpec
 	case "welcome_menu":
 		return welcomeMenuSpec
+	case "coach":
+		return coachSpec
 	default:
 		// every other template (dating, favaani, tapearn, …) — but NOT the
 		// generic menu one, which has its own spec above
@@ -317,4 +325,5 @@ func applySettingsSpec(spec []SettingField, current json.RawMessage, incoming ma
 	}
 	return json.Marshal(prices)
 }
+
 var _ = domain.PermBotConfig

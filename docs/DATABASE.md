@@ -1,6 +1,6 @@
 # اسکیمای دیتابیس
 
-> PostgreSQL 16 — مایگریشن‌ها: `backend/migrations/0001_init` تا `0016_outbound_retries`
+> PostgreSQL 16 — مایگریشن‌ها: `backend/migrations/0001_init` تا `0017_coach`
 > قواعد کلی:
 > - پول: `BIGINT` (هرگز float)؛ نمایش تومان در UI (÷۱۰).
 > - هر سطر bot-scoped دارای `bot_id UUID` با FK به `bots` (`ON DELETE CASCADE`).
@@ -67,7 +67,7 @@ audit_logs
 | telegram_username | مثل `@mybot` |
 | token_encrypted | bytea — AES-GCM |
 | kat_token_encrypted / kat_username | توکن و نام کاربری قلوهٔ کت (cr0.ir) — اختیاری؛ خالی = فقط تلگرام |
-| template_key | `welcome_menu` \| `dating` \| `content` \| `bombland` \| `duel` \| `favaani` \| `shlinks` \| `whoseeme` \| `faal` \| `anonychat` \| `tapearn` |
+| template_key | `welcome_menu` \| `dating` \| `content` \| `bombland` \| `duel` \| `favaani` \| `shlinks` \| `whoseeme` \| `faal` \| `anonychat` \| `tapearn` \| `coach` |
 | status | `stopped` \| `starting` \| `running` \| `error` |
 
 ### `bot_configs` (۱:۱)
@@ -217,6 +217,7 @@ audit_logs
 | 0014 | dating_deactivated | `dating_profiles.deactivated_at` — حذف نرم (۳ سکه)؛ کاربر غیرفعال از دکهٔ مرور/مچ حذف میشود (auto-applied at boot) |
 | 0015 | ticket_thread | `support_ticket_messages` — گفتگوی تیکت پشتیبانی (هر نوبت کاربر/ادمین)؛ پاسخ‌های قدیمی به رشته backfill می‌شوند |
 | 0016 | outbound_retries | صف ماندگار ارسال بین‌پلتفرمی: `kind` (`text`\|`photo`\|`match`)، `platform`/`chat_id`، `target` (متن یا file_id مبدأ)، `source_platform`، `attempts`/`next_at` — ری‌استارت صف را پاک نمی‌کند |
+| 0017 | coach | افزودن `coach` به CHECK قالب‌ها؛ پروفایل و برنامهٔ تمرینی در `bot_end_users.state` نگه‌داری می‌شود (بدون جدول جدید) |
 
 ## الگوهای اتمیک
 

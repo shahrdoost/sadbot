@@ -10,6 +10,7 @@
 | [DATING_TEMPLATE.md](./DATING_TEMPLATE.md) | تمپلیت دوستیابی — پورت کامل kpkchat: چت، مرور، اقتصاد سکه، state machine، مچر |
 | [CONTENT_TEMPLATE.md](./CONTENT_TEMPLATE.md) | تمپلیت محتوا — پورت sadcontent: جمع‌آوری از فولدر تلگرام، AI، رندر کارت، انتشار در کانال |
 | [GAME_TEMPLATES.md](./GAME_TEMPLATES.md) | تمام تمپلیت‌های بازی: بومبلند، سنگ‌کاغذ‌قیچی، فراوانی، لینک‌ساز، کی منو دیده، چت ناشناس، تپ‌کلیک، فال |
+| [COACH_TEMPLATE.md](./COACH_TEMPLATE.md) | تمپلیت مربی هوشمند — پرسش‌نامهٔ بدنی، انتخاب ورزش/سطح، برنامهٔ AI و اصلاح برنامه |
 | [PAYMENT.md](./PAYMENT.md) | سیستم پرداخت یکپارچه — درگاه catroom.ir، GameCreditor، سوییپر |
 | [DEPLOYMENT.md](./DEPLOYMENT.md) | دیپلوی production روی سرور، داکر، runbook عملیاتی |
 | [kpkchat-analysis.md](./kpkchat-analysis.md) | تحلیل کامل پروژهٔ مرجع kpkchat (مرجع رفتاری تمپلیت dating) |
@@ -26,7 +27,7 @@ sadbot/
 └── docs/        # همین مستندات
 ```
 
-## تمپلیت‌های موجود (۱۱ قالب)
+## تمپلیت‌های موجود (۱۲ قالب)
 
 | قالب | نوع | توضیح |
 |---|---|---|
@@ -41,6 +42,7 @@ sadbot/
 | `faal` | سرگرمی | فال روزانه + فال عشق/پول/سلامت |
 | `anonychat` | اجتماعی | چت ناشناس: جستجو، مچ، رله پیام |
 | `tapearn` | بازی | تپ‌کلیک: tap-to-earn با انرژی و ارتقا |
+| `coach` | مربیگری | مربی هوشمند: پرسش‌نامهٔ بدنی + برنامهٔ تمرینی AI + اصلاح با متن آزاد |
 
 ## سه تصمیم معماری
 

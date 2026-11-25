@@ -13,7 +13,8 @@
                               │                    │               ├─ content
                               │                    │               ├─ bombland / duel
                               │                    │               ├─ favaani / shlinks
-                              │                    │               └─ whoseeme / faal / anonychat / tapearn
+                              │                    │               ├─ whoseeme / faal / anonychat / tapearn
+                              │                    │               └─ coach
                               │                    │
                               │                    ├─ repository (Postgres)
                               │                    ├─ payment.Service (یکپارچه)
@@ -46,6 +47,7 @@ backend/
 │   ├── faal/                 # فال روزانه
 │   ├── anonychat/            # چت ناشناس
 │   ├── tapearn/              # تپ‌کلیک
+│   ├── coach/                # مربی هوشمند (پرسش‌نامه + برنامهٔ AI)
 │   ├── payment/              # درگاه یکپارچه + GameCreditor
 │   ├── telegram/             # کلاینت Bot API
 │   ├── runtime/              # چرخهٔ حیات بات‌ها
@@ -156,6 +158,13 @@ type Priced         interface { DefaultPrices() []byte }  // قیمت‌ها/ت�
 | faal | `FaalRepo` | فال روزانه + cooldown |
 | anonychat | `AnonyChatRepo` | جستجو/مچ/رله/پایان |
 | tapearn | `TapEarnRepo` | tap-to-earn + انرژی + ارتقا |
+
+## مربی هوشمند (`internal/coach`)
+
+- پرسش‌نامهٔ ۱۱ مرحله‌ای: جنسیت، سن، قد، وزن، هدف، فعالیت روزانه، روزهای تمرین، تجهیزات، ورزش، سطح و سلامت
+- همهٔ پاسخ‌ها در `bot_end_users.state.data.profile` و آخرین برنامه در `state.data.plan` نگه‌داری می‌شود
+- تولید و اصلاح برنامه با `internal/llm` (OpenAI-compatible، env `LLM_*`) و پرامپت ایمنی‌محور
+- جزئیات: [COACH_TEMPLATE.md](./COACH_TEMPLATE.md)
 
 ## لایهٔ API (`internal/api`)
 

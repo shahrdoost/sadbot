@@ -1,0 +1,464 @@
+package coach
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	"sadbot/internal/domain"
+	"sadbot/internal/engine"
+	"sadbot/internal/llm"
+	"sadbot/internal/telegram"
+
+	"github.com/google/uuid"
+)
+
+// --- engine fakes ---
+
+type recMsg struct {
+	ChatID int64
+	Text   string
+	KBD    json.RawMessage
+}
+
+type recSender struct {
+	mu      sync.Mutex
+	sent    []recMsg
+	deleted []int64
+}
+
+func (r *recSender) Send(ctx context.Context, chatID int64, text string, kbd json.RawMessage, replyTo int64) (*telegram.Message, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.sent = append(r.sent, recMsg{ChatID: chatID, Text: text, KBD: kbd})
+	return &telegram.Message{MessageID: int64(len(r.sent)), Chat: telegram.Chat{ID: chatID}}, nil
+}
+
+func (r *recSender) Edit(ctx context.Context, chatID, msgID int64, text string, kbd json.RawMessage) error {
+	return nil
+}
+
+func (r *recSender) AnswerCallback(ctx context.Context, callbackID, text string) error { return nil }
+
+func (r *recSender) Delete(ctx context.Context, chatID, msgID int64) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.deleted = append(r.deleted, msgID)
+	return nil
+}
+
+func (r *recSender) last() recMsg {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.sent) == 0 {
+		return recMsg{}
+	}
+	return r.sent[len(r.sent)-1]
+}
+
+func (r *recSender) allText() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var b strings.Builder
+	for _, m := range r.sent {
+		b.WriteString(m.Text)
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+type memUsers struct {
+	states map[int64]json.RawMessage
+}
+
+func newMemUsers() *memUsers { return &memUsers{states: map[int64]json.RawMessage{}} }
+
+func (m *memUsers) Upsert(ctx context.Context, botID, platform string, telegramID int64, username, firstName, lastName *string) (int64, error) {
+	return telegramID, nil
+}
+
+func (m *memUsers) GetState(ctx context.Context, botID string, userID int64) (json.RawMessage, error) {
+	if raw, ok := m.states[userID]; ok {
+		return raw, nil
+	}
+	return json.RawMessage(`{"scene":"home","data":{}}`), nil
+}
+
+func (m *memUsers) SetState(ctx context.Context, botID string, userID int64, state json.RawMessage) error {
+	m.states[userID] = state
+	return nil
+}
+
+type memEvents struct{}
+
+func (memEvents) Insert(ctx context.Context, botID string, userID int64, kind string, text *string, meta []byte) error {
+	return nil
+}
+
+type memConfigs struct{}
+
+func (memConfigs) GetMerged(ctx context.Context, botID string, tpl engine.Template) (map[string]any, map[string]any, map[string]any, error) {
+	var texts map[string]any
+	if err := json.Unmarshal(tpl.DefaultTexts(), &texts); err != nil {
+		return nil, nil, nil, err
+	}
+	var menus struct {
+		Scenes map[string]any `json:"scenes"`
+	}
+	if err := json.Unmarshal(tpl.DefaultMenus(), &menus); err != nil {
+		return nil, nil, nil, err
+	}
+	prices := map[string]any{}
+	if priced, ok := tpl.(engine.Priced); ok {
+		_ = json.Unmarshal(priced.DefaultPrices(), &prices)
+	}
+	return texts, menus.Scenes, prices, nil
+}
+
+// llmStub records request bodies and returns a scripted reply per call.
+type llmStub struct {
+	mu     sync.Mutex
+	calls  int
+	bodies []string
+	reply  func(call int, body string) string
+	status func(call int) int
+}
+
+func (s *llmStub) handler(w http.ResponseWriter, r *http.Request) {
+	body, _ := io.ReadAll(r.Body)
+	s.mu.Lock()
+	s.calls++
+	call := s.calls
+	s.bodies = append(s.bodies, string(body))
+	status := 200
+	if s.status != nil {
+		status = s.status(call)
+	}
+	reply := "برنامهٔ تست"
+	if s.reply != nil {
+		reply = s.reply(call, string(body))
+	}
+	s.mu.Unlock()
+
+	if status != http.StatusOK {
+		w.WriteHeader(status)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = fmt.Fprintf(w, `{"choices":[{"message":{"role":"assistant","content":%q}}]}`, reply)
+}
+
+func (s *llmStub) callCount() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.calls
+}
+
+func (s *llmStub) body(i int) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if i < 0 || i >= len(s.bodies) {
+		return ""
+	}
+	return s.bodies[i]
+}
+
+func newFixture(t *testing.T, stub *llmStub) (*engine.Engine, *recSender, *memUsers, *domain.Bot) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(stub.handler))
+	t.Cleanup(srv.Close)
+	t.Setenv("LLM_BASE_URL", srv.URL)
+	t.Setenv("LLM_API_KEY", "test-key")
+	t.Setenv("LLM_MODEL", "test-model")
+	t.Setenv("LLM_TEMPERATURE", "0")
+
+	reg := engine.NewRegistry()
+	reg.Register(&Template{})
+	users := newMemUsers()
+	eng := engine.New(reg, users, memEvents{}, memConfigs{})
+	eng.SetData("llm", llm.NewFromEnv())
+	bot := &domain.Bot{ID: uuid.New(), TemplateKey: domain.TemplateCoach}
+	return eng, &recSender{}, users, bot
+}
+
+func msgUpdate(text string) *telegram.Update {
+	return &telegram.Update{
+		UpdateID: 1,
+		Message: &telegram.Message{
+			MessageID: 100,
+			Text:      text,
+			Chat:      telegram.Chat{ID: 500, Type: "private"},
+			From:      &telegram.User{ID: 700, FirstName: "کاربر"},
+		},
+	}
+}
+
+func send(eng *engine.Engine, sender *recSender, bot *domain.Bot, text string) {
+	eng.HandleUpdate(context.Background(), "telegram", bot, sender, msgUpdate(text))
+}
+
+func onboard(t *testing.T, eng *engine.Engine, sender *recSender, bot *domain.Bot, health string) {
+	t.Helper()
+	send(eng, sender, bot, "/start")
+	send(eng, sender, bot, "👨 مرد")
+	send(eng, sender, bot, "۲۸")
+	send(eng, sender, bot, "۱۷۵")
+	send(eng, sender, bot, "۷۲.۵")
+	send(eng, sender, bot, "💪 عضله‌سازی")
+	send(eng, sender, bot, "🏃 فعال (ورزش ۳ بار در هفته)")
+	send(eng, sender, bot, "۴ روز")
+	send(eng, sender, bot, "🏋️ باشگاه کامل")
+	send(eng, sender, bot, "🏋️ بدنسازی / فیتنس")
+	send(eng, sender, bot, "🟡 متوسط")
+	send(eng, sender, bot, health)
+	send(eng, sender, bot, labelConfirm)
+}
+
+func stateDataOf(t *testing.T, users *memUsers) map[string]any {
+	t.Helper()
+	var state map[string]any
+	if err := json.Unmarshal(users.states[700], &state); err != nil {
+		t.Fatalf("state: %v", err)
+	}
+	data, _ := state["data"].(map[string]any)
+	return data
+}
+
+// --- tests ---
+
+func TestOnboardingHappyPathBuildsPlan(t *testing.T) {
+	stub := &llmStub{reply: func(call int, body string) string {
+		return "🔥 برنامهٔ تست\n\nروز ۱: اسکات ۳×۱۰، استراحت ۶۰ ثانیه"
+	}}
+	eng, sender, users, bot := newFixture(t, stub)
+
+	onboard(t, eng, sender, bot, "فشار خون دارم")
+
+	if stub.callCount() != 1 {
+		t.Fatalf("llm calls = %d, want 1", stub.callCount())
+	}
+	body := stub.body(0)
+	for _, want := range []string{"فشار خون دارم", "175", "72.5", "بدنسازی", "متوسط"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("llm prompt missing %q:\n%s", want, body)
+		}
+	}
+	if !strings.Contains(sender.allText(), "روز ۱: اسکات") {
+		t.Fatalf("plan not sent:\n%s", sender.allText())
+	}
+	data := stateDataOf(t, users)
+	if data["step"] != stepMain {
+		t.Fatalf("step = %v, want %s", data["step"], stepMain)
+	}
+	if plan, _ := data["plan"].(string); !strings.Contains(plan, "اسکات") {
+		t.Fatalf("plan not stored: %q", plan)
+	}
+	profile, _ := data["profile"].(map[string]any)
+	if pStr(profile, "health") != "فشار خون دارم" {
+		t.Fatalf("health = %q", pStr(profile, "health"))
+	}
+	if pInt(profile, "days") != 4 {
+		t.Fatalf("days = %d", pInt(profile, "days"))
+	}
+}
+
+func TestInvalidAgeKeepsStepAndRejects(t *testing.T) {
+	stub := &llmStub{}
+	eng, sender, users, bot := newFixture(t, stub)
+
+	send(eng, sender, bot, "/start")
+	send(eng, sender, bot, "👨 مرد")
+	send(eng, sender, bot, "۹۹۹")
+
+	if !strings.Contains(sender.last().Text, "10") || !strings.Contains(sender.last().Text, "100") {
+		t.Fatalf("invalid age reply = %q", sender.last().Text)
+	}
+	data := stateDataOf(t, users)
+	if data["step"] != stepAge {
+		t.Fatalf("step = %v, want %s", data["step"], stepAge)
+	}
+	profile, _ := data["profile"].(map[string]any)
+	if pInt(profile, "age") != 0 {
+		t.Fatalf("invalid age was stored: %d", pInt(profile, "age"))
+	}
+	if stub.callCount() != 0 {
+		t.Fatalf("llm should not be called")
+	}
+}
+
+func TestRevisionUsesPreviousPlanAndRequest(t *testing.T) {
+	stub := &llmStub{reply: func(call int, body string) string {
+		if call == 1 {
+			return "برنامهٔ اولیه: دوی سریع"
+		}
+		return "برنامهٔ اصلاح‌شده: دوی آرام + کنترل فشار خون"
+	}}
+	eng, sender, users, bot := newFixture(t, stub)
+
+	onboard(t, eng, sender, bot, "ندارم")
+	send(eng, sender, bot, "فشار خون دارم")
+
+	if stub.callCount() != 2 {
+		t.Fatalf("llm calls = %d, want 2", stub.callCount())
+	}
+	body := stub.body(1)
+	for _, want := range []string{"برنامهٔ فعلی", "برنامهٔ اولیه", "فشار خون دارم", "اصلاح"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("revision prompt missing %q:\n%s", want, body)
+		}
+	}
+	if !strings.Contains(sender.allText(), "برنامهٔ اصلاح‌شده") {
+		t.Fatalf("revised plan not sent:\n%s", sender.allText())
+	}
+	data := stateDataOf(t, users)
+	plan, _ := data["plan"].(string)
+	if !strings.Contains(plan, "اصلاح‌شده") {
+		t.Fatalf("revised plan not stored: %q", plan)
+	}
+}
+
+func TestLLMErrorOffersRetryThenSucceeds(t *testing.T) {
+	stub := &llmStub{
+		status: func(call int) int {
+			if call == 1 {
+				return http.StatusInternalServerError
+			}
+			return http.StatusOK
+		},
+		reply: func(call int, body string) string {
+			return "برنامهٔ نهایی بعد از تلاش دوباره"
+		},
+	}
+	eng, sender, users, bot := newFixture(t, stub)
+
+	onboard(t, eng, sender, bot, "ندارم")
+
+	if !strings.Contains(sender.last().Text, "ناموفق") {
+		t.Fatalf("error reply = %q", sender.last().Text)
+	}
+	data := stateDataOf(t, users)
+	if data["step"] != stepError {
+		t.Fatalf("step = %v, want %s", data["step"], stepError)
+	}
+	if _, ok := data["plan"]; ok {
+		t.Fatalf("failed plan must not be stored")
+	}
+
+	send(eng, sender, bot, labelRetry)
+
+	if stub.callCount() != 2 {
+		t.Fatalf("llm calls = %d, want 2", stub.callCount())
+	}
+	if !strings.Contains(sender.allText(), "برنامهٔ نهایی") {
+		t.Fatalf("retry plan not sent:\n%s", sender.allText())
+	}
+	if got := stateDataOf(t, users)["step"]; got != stepMain {
+		t.Fatalf("step = %v, want %s", got, stepMain)
+	}
+}
+
+func TestEditProfileFieldReturnsToSummary(t *testing.T) {
+	stub := &llmStub{}
+	eng, sender, users, bot := newFixture(t, stub)
+
+	send(eng, sender, bot, "/start")
+	send(eng, sender, bot, "👨 مرد")
+	send(eng, sender, bot, "۲۸")
+	send(eng, sender, bot, "۱۷۵")
+	send(eng, sender, bot, "۷۲.۵")
+	send(eng, sender, bot, "💪 عضله‌سازی")
+	send(eng, sender, bot, "🏃 فعال (ورزش ۳ بار در هفته)")
+	send(eng, sender, bot, "۴ روز")
+	send(eng, sender, bot, "🏋️ باشگاه کامل")
+	send(eng, sender, bot, "🏋️ بدنسازی / فیتنس")
+	send(eng, sender, bot, "🟡 متوسط")
+	send(eng, sender, bot, "ندارم")
+
+	send(eng, sender, bot, labelEditProfile)
+	send(eng, sender, bot, "📏 قد")
+	send(eng, sender, bot, "۱۸۰")
+
+	profile := profileOf(&engine.BotContext{State: map[string]any{"data": stateDataOf(t, users)}})
+	if pInt(profile, "height") != 180 {
+		t.Fatalf("height = %d, want 180", pInt(profile, "height"))
+	}
+	if got := stateDataOf(t, users)["step"]; got != stepSummary {
+		t.Fatalf("step = %v, want %s", got, stepSummary)
+	}
+	if stub.callCount() != 0 {
+		t.Fatalf("llm should not be called before confirmation")
+	}
+}
+
+func TestParseActivityDistinguishesLevels(t *testing.T) {
+	cases := map[string]string{
+		"🪑 کم‌تحرک (پشت میز)":                "کم‌تحرک",
+		"🚶 نسبتاً فعال (پیاده‌روی روزانه)":   "نسبتاً فعال",
+		"🏃 فعال (ورزش ۳ بار در هفته)":        "فعال",
+		"🏋️ خیلی فعال (کار یدی/ورزش روزانه)": "خیلی فعال",
+	}
+	for input, want := range cases {
+		got, ok := parseActivity(input)
+		if !ok || got != want {
+			t.Errorf("parseActivity(%q) = %q,%v want %q", input, got, ok, want)
+		}
+	}
+}
+
+func TestParseNumberPersianFormats(t *testing.T) {
+	cases := map[string]float64{
+		"۱۷۵":       175,
+		"٧٢٫٥":      72.5,
+		"۷۲/۵":      72.5,
+		"۷۲.۵ کیلو": 72.5,
+	}
+	for input, want := range cases {
+		got, ok := parseNumber(input)
+		if !ok || got != want {
+			t.Errorf("parseNumber(%q) = %v,%v want %v", input, got, ok, want)
+		}
+	}
+}
+
+func TestUnknownCommandAfterPlanDoesNotCallLLM(t *testing.T) {
+	stub := &llmStub{}
+	eng, sender, _, bot := newFixture(t, stub)
+
+	onboard(t, eng, sender, bot, "ندارم")
+	send(eng, sender, bot, "/does-not-exist")
+
+	if stub.callCount() != 1 {
+		t.Fatalf("llm calls = %d, want 1 (only the initial plan)", stub.callCount())
+	}
+	if !strings.Contains(sender.last().Text, "متوجه نشدم") {
+		t.Fatalf("unknown command reply = %q", sender.last().Text)
+	}
+}
+
+func TestSplitMessagePreservesPersianText(t *testing.T) {
+	var b strings.Builder
+	for i := 0; i < 200; i++ {
+		b.WriteString("روز تمرین با حرکات کششی و استراحت کافی\n")
+	}
+	chunks := splitMessage(b.String(), 300)
+	if len(chunks) < 2 {
+		t.Fatalf("chunks = %d, want > 1", len(chunks))
+	}
+	for _, c := range chunks {
+		if n := len([]rune(c)); n > 300 {
+			t.Fatalf("chunk too long: %d", n)
+		}
+	}
+	joined := strings.Join(chunks, "\n")
+	for _, want := range []string{"روز تمرین", "استراحت کافی"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("lost %q", want)
+		}
+	}
+}

@@ -1,0 +1,1293 @@
+// Package coach implements «مربی هوشمند من» — a fitness-coach bot that
+// collects the user's body profile, chosen sport and experience level, then
+// asks the configured LLM for a personalised workout program. The user can
+// revise the program in free text at any time (e.g. «فشار خون دارم»).
+//
+// Everything lives in bot_end_users.state: the profile answers, the latest
+// plan and the current onboarding step. No extra table is needed.
+package coach
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"sadbot/internal/domain"
+	"sadbot/internal/engine"
+	"sadbot/internal/llm"
+	"sadbot/internal/telegram"
+)
+
+type Template struct{}
+
+func (t *Template) Key() string { return domain.TemplateCoach }
+
+// Onboarding / navigation steps (stored in state.data.step).
+const (
+	stepGender     = "gender"
+	stepAge        = "age"
+	stepHeight     = "height"
+	stepWeight     = "weight"
+	stepGoal       = "goal"
+	stepActivity   = "activity"
+	stepDays       = "days"
+	stepEquipment  = "equipment"
+	stepSport      = "sport"
+	stepSportOther = "sport_other"
+	stepLevel      = "level"
+	stepHealth     = "health"
+	stepSummary    = "summary"
+	stepEdit       = "edit"
+	stepMain       = "main"
+	stepRevision   = "revision"
+	stepGenerating = "generating"
+	stepError      = "error"
+)
+
+// Keyboard labels. They are also accepted as typed text, so tests and users
+// on clients that drop reply keyboards behave the same.
+const (
+	labelHome         = "🏠 منوی اصلی"
+	labelBack         = "🔙 بازگشت"
+	labelConfirm      = "✅ تایید و ساخت برنامه"
+	labelEditProfile  = "✏️ اصلاح اطلاعات"
+	labelEditPlan     = "✏️ اصلاح برنامه"
+	labelNewPlan      = "🔄 برنامه جدید"
+	labelRestart      = "🔄 شروع از نو"
+	labelHelp         = "ℹ️ راهنما"
+	labelMyPlan       = "📋 برنامه من"
+	labelBuildPlan    = "📝 ساخت برنامه"
+	labelStartAnswers = "📝 شروع پرسش‌ها"
+	labelRetry        = "🔄 تلاش دوباره"
+	labelNoHealth     = "✅ هیچ موردی ندارم"
+	labelOtherSport   = "✍️ سایر (تایپ کن)"
+)
+
+var genderRows = [][]string{{"👨 مرد", "👩 زن"}}
+
+var goalRows = [][]string{
+	{"🔥 کاهش وزن", "💪 عضله‌سازی"},
+	{"🏃 آمادگی جسمانی", "🧘 انعطاف و آرامش"},
+	{"⚽ عملکرد ورزشی"},
+}
+
+var activityRows = [][]string{
+	{"🪑 کم‌تحرک (پشت میز)"},
+	{"🚶 نسبتاً فعال (پیاده‌روی روزانه)"},
+	{"🏃 فعال (ورزش ۳ بار در هفته)"},
+	{"🏋️ خیلی فعال (کار یدی/ورزش روزانه)"},
+}
+
+var dayRows = [][]string{
+	{"۲ روز", "۳ روز"},
+	{"۴ روز", "۵ روز"},
+	{"۶ روز", "۷ روز"},
+}
+
+var equipmentRows = [][]string{
+	{"🏋️ باشگاه کامل"},
+	{"🏠 دمبل و کش در خانه"},
+	{"🤸 فقط وزن بدن"},
+	{"🚲 تجهیزات ورزش خاص"},
+}
+
+var sportRows = [][]string{
+	{"🏋️ بدنسازی / فیتنس", "🏃 دویدن"},
+	{"🏊 شنا", "🥊 ورزش رزمی"},
+	{"🧘 یوگا / پیلاتس", "🔥 کراس‌فیت"},
+	{"⚽ فوتبال / ورزش تیمی", "🚴 دوچرخه‌سواری"},
+	{labelOtherSport},
+}
+
+var levelRows = [][]string{
+	{"🟢 مبتدی"},
+	{"🟡 متوسط"},
+	{"🔴 پیشرفته"},
+}
+
+var healthRows = [][]string{{labelNoHealth}}
+
+var summaryRows = [][]string{
+	{labelConfirm},
+	{labelEditProfile, labelRestart},
+	{labelHome},
+}
+
+var editRows = [][]string{
+	{"👤 جنسیت", "🎂 سن"},
+	{"📏 قد", "⚖️ وزن"},
+	{"🎯 هدف", "🚶 سطح فعالیت"},
+	{"📅 روزهای تمرین", "🏋️ تجهیزات"},
+	{"🏅 ورزش", "📊 سطح"},
+	{"🩺 سلامت"},
+	{labelBack},
+}
+
+var mainPlanRows = [][]string{
+	{labelMyPlan, labelEditPlan},
+	{labelNewPlan, labelHelp},
+}
+
+var mainReadyRows = [][]string{
+	{labelBuildPlan, labelEditProfile},
+	{labelRestart, labelHelp},
+}
+
+var mainStartRows = [][]string{
+	{labelStartAnswers, labelHelp},
+}
+
+var revisionRows = [][]string{{labelBack}}
+
+var errorRows = [][]string{
+	{labelRetry},
+	{labelHome},
+}
+
+var editFieldSteps = []struct {
+	label string
+	step  string
+}{
+	{"👤 جنسیت", stepGender},
+	{"🎂 سن", stepAge},
+	{"📏 قد", stepHeight},
+	{"⚖️ وزن", stepWeight},
+	{"🎯 هدف", stepGoal},
+	{"🚶 سطح فعالیت", stepActivity},
+	{"📅 روزهای تمرین", stepDays},
+	{"🏋️ تجهیزات", stepEquipment},
+	{"🏅 ورزش", stepSport},
+	{"📊 سطح", stepLevel},
+	{"🩺 سلامت", stepHealth},
+}
+
+func (t *Template) DefaultTexts() []byte {
+	return []byte(`{
+		"welcome": "سلام 👋\nمن «مربی هوشمند من» هستم و برات یک برنامهٔ تمرینی اختصاصی می‌سازم.\n\nقبل از ساخت برنامه چند سؤال کوتاه می‌پرسم: مشخصات بدنی، هدف، سطح فعالیت، تجهیزات، ورزش و سطح تجربه. بعد همه رو به مدل هوش مصنوعی می‌فرستم و برنامه‌ات رو آماده می‌کنم.\n\nراهنما: /help",
+		"main": "🏠 منوی اصلی\n\nاز دکمه‌های پایین انتخاب کن:",
+		"help": "ℹ️ راهنمای مربی هوشمند\n\n۱) با /start پرسش‌ها رو شروع کن یا ادامه بده.\n۲) قد، وزن، جنسیت، سن، هدف، سطح فعالیت، روزهای تمرین و تجهیزاتت رو بگو.\n۳) ورزش و سطحت رو انتخاب کن (برای هر سطح مثال آورده شده).\n۴) برنامهٔ تمرینی اختصاصی‌ات ساخته می‌شه.\n\n✏️ اصلاح برنامه: بعد از ساخت برنامه، کافیه بنویسی چه چیزی باید عوض بشه؛ مثلاً «فشار خون دارم»، «زانو درد دارم» یا «فقط ۳ روز می‌تونم».\n\nدستورها: /start شروع، /plan برنامهٔ من، /revise اصلاح، /new برنامهٔ جدید، /menu منو\n\n⚠️ این برنامه جایگزین نظر پزشک نیست؛ اگر بیماری یا آسیب جدی داری، قبل از شروع با پزشک هماهنگ کن.",
+		"ask.gender": "۱ از ۱۰ — جنسیتت چیه؟",
+		"ask.age": "۲ از ۱۰ — چند سالته؟\n\nمثال: ۲۸\n(عدد بین ۱۰ تا ۱۰۰)",
+		"ask.height": "۳ از ۱۰ — قدت چند سانتی‌متره؟\n\nمثال: ۱۷۵\n(عدد بین ۱۰۰ تا ۲۵۰)",
+		"ask.weight": "۴ از ۱۰ — وزنت چند کیلوگرمه؟\n\nمثال: ۷۲/۵ یا ۷۲.۵\n(عدد بین ۳۰ تا ۳۰۰)",
+		"ask.goal": "۵ از ۱۰ — هدفت از تمرین چیه؟",
+		"ask.activity": "۶ از ۱۰ — سطح فعالیت روزانه‌ات چطوره؟",
+		"ask.days": "۷ از ۱۰ — هفته‌ای چند روز می‌تونی تمرین کنی؟",
+		"ask.equipment": "۸ از ۱۰ — چه تجهیزاتی در دسترس داری؟",
+		"ask.sport": "۹ از ۱۰ — چه ورزشی رو می‌خوای تمرین کنی؟\n\nمثال‌ها:\n• بدنسازی / فیتنس — عضله‌سازی و تناسب اندام\n• دویدن — از ۵ کیلومتر تا نیمه‌ماراتن\n• شنا — شنای آزاد، قورباغه یا کرال\n• ورزش رزمی — بوکس، کاراته، MMA\n• یوگا / پیلاتس — انعطاف و تعادل\n• کراس‌فیت — تمرین ترکیبی و شدید\n• فوتبال / ورزش تیمی — آمادگی برای مسابقه\n• دوچرخه‌سواری — جاده یا کوهستان\n\nیکی رو از دکمه‌ها انتخاب کن یا اسم ورزشت رو تایپ کن:",
+		"ask.sport_other": "اسم ورزشت رو بنویس؛ مثلاً «تنیس» یا «طناب‌زنی»:",
+		"ask.level": "۱۰ از ۱۰ — سطحت توی «{sport}» چیه؟\n\n🟢 مبتدی — تازه شروع کردی یا کمتر از ۳ ماه سابقه داری.\nمثال: هفته‌ای ۱ تا ۲ جلسه، حرکات پایه و استراحت بیشتر.\n\n🟡 متوسط — ۳ ماه تا ۲ سال سابقه داری و حرکات پایه رو بلدی.\nمثال: هفته‌ای ۳ تا ۴ جلسه با وزنه یا مسافت متوسط.\n\n🔴 پیشرفته — بیش از ۲ سال تمرین منظم و هدف عملکردی داری.\nمثال: هفته‌ای ۴ تا ۶ جلسه با شدت و حجم بالا.\n\nسطحت رو انتخاب کن:",
+		"ask.health": "آخرین سؤال — وضعیت سلامتیت چطوره؟\n\nاگر بیماری، آسیب یا محدودیتی داری بنویس؛ مثلاً:\n• «فشار خون دارم»\n• «زانوی راستم آسیب دیده»\n• «دیسک کمر دارم»\n\nاگر هیچ موردی نداری، دکمهٔ «✅ هیچ موردی ندارم» رو بزن:",
+		"summary": "📋 خلاصهٔ اطلاعات تو:\n\n👤 جنسیت: {gender}\n🎂 سن: {age} سال\n📏 قد: {height} سانتی‌متر\n⚖️ وزن: {weight} کیلوگرم\n🎯 هدف: {goal}\n🚶 سطح فعالیت: {activity}\n📅 روزهای تمرین: {days} روز در هفته\n🏋️ تجهیزات: {equipment}\n🏅 ورزش: {sport}\n📊 سطح: {level}\n🩺 سلامت: {health}\n\nهمه‌چیز درسته؟",
+		"ask.revision": "✏️ چه چیزی رو در برنامه تغییر بدم؟\n\nمی‌تونی مستقیم بنویسی؛ مثلاً:\n• «فشار خون دارم، حرکات سنگین رو کم کن»\n• «زانو درد دارم»\n• «فقط ۳ روز می‌تونم تمرین کنم»\n• «برنامه رو کوتاه‌تر و ساده‌تر کن»",
+		"generating": "⏳ دارم برنامهٔ اختصاصی «{sport}» رو با اطلاعات تو می‌سازم...\n\nممکنه تا ۳۰ ثانیه طول بکشه. لطفاً صبر کن.",
+		"llm.disabled": "⚠️ سرویس هوش مصنوعی الان تنظیم نشده و نمی‌تونم برنامه بسازم.\n\nبه مدیر بات اطلاع بده و بعد دوباره تلاش کن.",
+		"llm.error": "⚠️ ساخت برنامه ناموفق بود (خطای موقت سرویس هوش مصنوعی).\n\nدوباره تلاش کن؛ اگر تکرار شد کمی بعد سر بزن.",
+		"plan.title": "🏋️ برنامهٔ تمرینی «{sport}»",
+		"plan.ready": "✅ برنامه‌ات آماده شد.\n\nاگر چیزی باید عوض بشه، همین‌جا بنویس؛ مثلاً «فشار خون دارم» یا «زانو درد دارم».",
+		"edit.menu": "کدوم بخش رو می‌خوای اصلاح کنی؟",
+		"no.plan": "هنوز برنامه‌ای نساختی. اول اطلاعاتت رو کامل کن تا برنامه بسازم.",
+		"unknown": "متوجه نشدم 🤔\n\nاز دکمه‌های پایین استفاده کن یا /help رو بزن.",
+		"invalid.choice": "گزینه رو از دکمه‌های پایین انتخاب کن.",
+		"invalid.gender": "جنسیت رو از دکمه‌ها انتخاب کن یا «مرد» / «زن» بنویس.",
+		"invalid.sport": "اسم ورزش رو کوتاه و واضح بنویس (مثلاً «تنیس»).",
+		"invalid.health": "متن سلامت خیلی طولانیه؛ لطفاً کوتاه‌تر بنویس (حداکثر ۵۰۰ حرف).",
+		"invalid.number": "❌ «{field}» باید یک عدد بین {min} و {max} باشه.\nمثال: {example}\n\nدوباره بفرست:",
+		"disabled": "این بات فعلاً غیرفعاله."
+	}`)
+}
+
+func (t *Template) DefaultMenus() []byte { return []byte(`{}`) }
+
+func (t *Template) DefaultPrices() []byte {
+	return []byte(`{
+		"coach_enabled": 1,
+		"coach_plan_days": 7
+	}`)
+}
+
+// textDefaults is the same deck as DefaultTexts, decoded once so ttext can
+// fall back to the shipped copy when a bot has no override for a key.
+var textDefaults = func() map[string]string {
+	var m map[string]string
+	if err := json.Unmarshal((&Template{}).DefaultTexts(), &m); err != nil {
+		panic("coach: invalid DefaultTexts: " + err.Error())
+	}
+	return m
+}()
+
+// Fallback aliases used by ttext call sites. Keeping them as vars (not consts)
+// lets the deck above stay the single source of truth.
+var (
+	defaultWelcome       = textDefaults["welcome"]
+	defaultMain          = textDefaults["main"]
+	defaultHelp          = textDefaults["help"]
+	defaultAskGender     = textDefaults["ask.gender"]
+	defaultAskAge        = textDefaults["ask.age"]
+	defaultAskHeight     = textDefaults["ask.height"]
+	defaultAskWeight     = textDefaults["ask.weight"]
+	defaultAskGoal       = textDefaults["ask.goal"]
+	defaultAskActivity   = textDefaults["ask.activity"]
+	defaultAskDays       = textDefaults["ask.days"]
+	defaultAskEquipment  = textDefaults["ask.equipment"]
+	defaultAskSport      = textDefaults["ask.sport"]
+	defaultAskSportOther = textDefaults["ask.sport_other"]
+	defaultAskLevel      = textDefaults["ask.level"]
+	defaultAskHealth     = textDefaults["ask.health"]
+	defaultSummary       = textDefaults["summary"]
+	defaultAskRevision   = textDefaults["ask.revision"]
+	defaultGenerating    = textDefaults["generating"]
+	defaultLLMDisabled   = textDefaults["llm.disabled"]
+	defaultLLMError      = textDefaults["llm.error"]
+	defaultPlanTitle     = textDefaults["plan.title"]
+	defaultPlanReady     = textDefaults["plan.ready"]
+	defaultEditMenu      = textDefaults["edit.menu"]
+	defaultNoPlan        = textDefaults["no.plan"]
+	defaultUnknown       = textDefaults["unknown"]
+	defaultInvalidChoice = textDefaults["invalid.choice"]
+	defaultInvalidGender = textDefaults["invalid.gender"]
+	defaultInvalidSport  = textDefaults["invalid.sport"]
+	defaultInvalidHealth = textDefaults["invalid.health"]
+	defaultInvalidNumber = textDefaults["invalid.number"]
+)
+
+// ReplaceViews makes each question replace the previous screen instead of
+// stacking dozens of onboarding messages in the chat.
+func (t *Template) ReplaceViews() bool { return true }
+
+// BotCommands registers the platform ☰ menu.
+func (t *Template) BotCommands() []telegram.BotCommand {
+	return []telegram.BotCommand{
+		{Command: "start", Description: "شروع یا ادامهٔ پرسش‌ها"},
+		{Command: "plan", Description: "برنامهٔ تمرینی من"},
+		{Command: "revise", Description: "اصلاح برنامه"},
+		{Command: "new", Description: "ساخت برنامهٔ جدید"},
+		{Command: "menu", Description: "منوی اصلی"},
+		{Command: "help", Description: "راهنما"},
+	}
+}
+
+// --- state helpers ---
+
+func stateData(bc *engine.BotContext) map[string]any {
+	d, _ := bc.State["data"].(map[string]any)
+	if d == nil {
+		d = map[string]any{}
+		bc.State["data"] = d
+	}
+	return d
+}
+
+func profileOf(bc *engine.BotContext) map[string]any {
+	d := stateData(bc)
+	p, _ := d["profile"].(map[string]any)
+	if p == nil {
+		p = map[string]any{}
+		d["profile"] = p
+	}
+	return p
+}
+
+func stepOf(bc *engine.BotContext) string {
+	s, _ := stateData(bc)["step"].(string)
+	return s
+}
+
+func setStep(bc *engine.BotContext, step string) {
+	bc.State["scene"] = "coach"
+	stateData(bc)["step"] = step
+	bc.SaveState()
+}
+
+func setField(bc *engine.BotContext, key string, value any) {
+	profileOf(bc)[key] = value
+	bc.SaveState()
+}
+
+func isEditing(bc *engine.BotContext) bool {
+	b, _ := stateData(bc)["editing"].(bool)
+	return b
+}
+
+func setEditing(bc *engine.BotContext, v bool) {
+	stateData(bc)["editing"] = v
+	bc.SaveState()
+}
+
+func pStr(p map[string]any, key string) string {
+	v, _ := p[key].(string)
+	return strings.TrimSpace(v)
+}
+
+func pInt(p map[string]any, key string) int {
+	switch v := p[key].(type) {
+	case int:
+		return v
+	case int64:
+		return int(v)
+	case float64:
+		return int(v)
+	case string:
+		n, _ := strconv.Atoi(normalizeDigits(v))
+		return n
+	}
+	return 0
+}
+
+func pFloat(p map[string]any, key string) float64 {
+	switch v := p[key].(type) {
+	case int:
+		return float64(v)
+	case int64:
+		return float64(v)
+	case float64:
+		return v
+	case string:
+		f, _ := parseNumber(v)
+		return f
+	}
+	return 0
+}
+
+func pWeight(p map[string]any) string {
+	f := pFloat(p, "weight")
+	if f <= 0 {
+		return "—"
+	}
+	return strconv.FormatFloat(f, 'f', -1, 64)
+}
+
+func profileComplete(p map[string]any) bool {
+	return pStr(p, "gender") != "" &&
+		pInt(p, "age") > 0 &&
+		pInt(p, "height") > 0 &&
+		pFloat(p, "weight") > 0 &&
+		pStr(p, "goal") != "" &&
+		pStr(p, "activity") != "" &&
+		pInt(p, "days") > 0 &&
+		pStr(p, "equipment") != "" &&
+		pStr(p, "sport") != "" &&
+		pStr(p, "level") != "" &&
+		pStr(p, "health") != ""
+}
+
+func enabled(bc *engine.BotContext) bool {
+	return bc.PriceInt("coach_enabled", 1) != 0
+}
+
+// ttext reads the panel-editable copy and falls back to the shipped default.
+// (engine.Text returns the key itself when a key is missing.)
+func ttext(bc *engine.BotContext, key, def string) string {
+	if v := bc.Text(key); v != key {
+		return v
+	}
+	return def
+}
+
+func fill(s string, kv ...string) string {
+	for i := 0; i+1 < len(kv); i += 2 {
+		s = strings.ReplaceAll(s, "{"+kv[i]+"}", kv[i+1])
+	}
+	return s
+}
+
+// --- /start and commands ---
+
+func (t *Template) Start(bc *engine.BotContext, payload string) bool {
+	if !enabled(bc) {
+		bc.Reply(ttext(bc, "disabled", "این بات فعلاً غیرفعاله."))
+		return true
+	}
+	bc.State["scene"] = "coach"
+
+	step := stepOf(bc)
+	switch step {
+	case "", stepMain, stepGenerating, stepError:
+		if profileComplete(profileOf(bc)) {
+			t.showMain(bc)
+			return true
+		}
+		t.resumeOnboarding(bc)
+		return true
+	case stepSummary:
+		t.showSummary(bc)
+		return true
+	case stepEdit:
+		t.showEditMenu(bc)
+		return true
+	case stepRevision:
+		t.askRevision(bc)
+		return true
+	default:
+		t.prompt(bc, step)
+		return true
+	}
+}
+
+func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return false
+	}
+	if !enabled(bc) {
+		bc.Reply(ttext(bc, "disabled", "این بات فعلاً غیرفعاله."))
+		return true
+	}
+	bc.State["scene"] = "coach"
+
+	if cmd := commandOf(text); cmd != "" {
+		switch cmd {
+		case "/start":
+			// The engine routes /start through Starter; this branch is only
+			// reachable if Start returned false.
+			return false
+		case "/plan":
+			t.showPlanOrPrompt(bc)
+			return true
+		case "/revise":
+			t.askRevision(bc)
+			return true
+		case "/new":
+			t.resetOnboarding(bc)
+			return true
+		case "/menu":
+			t.showMain(bc)
+			return true
+		case "/help":
+			bc.Reply(ttext(bc, "help", defaultHelp))
+			return true
+		}
+		// An unknown slash command must not fall through to the main-scene
+		// free-text handler (where, after a plan exists, it would be sent to
+		// the LLM as a revision request).
+		bc.Reply(ttext(bc, "unknown", defaultUnknown))
+		return true
+	}
+
+	// Navigation labels are accepted from any step.
+	switch text {
+	case labelHome:
+		t.showMain(bc)
+		return true
+	case labelBack:
+		if stepOf(bc) == stepEdit {
+			t.showSummary(bc)
+		} else {
+			t.showMain(bc)
+		}
+		return true
+	}
+
+	step := stepOf(bc)
+	switch step {
+	case "":
+		if profileComplete(profileOf(bc)) {
+			t.showMain(bc)
+		} else {
+			t.resetOnboarding(bc)
+		}
+		return true
+
+	case stepGender:
+		v, ok := parseGender(text)
+		if !ok {
+			bc.ReplyKBD(ttext(bc, "invalid.gender", defaultInvalidGender), genderRows)
+			return true
+		}
+		t.answer(bc, "gender", v)
+
+	case stepAge:
+		t.answerNumber(bc, "age", text, 10, 100, "سن", "۲۸")
+
+	case stepHeight:
+		t.answerNumber(bc, "height", text, 100, 250, "قد (سانتی‌متر)", "۱۷۵")
+
+	case stepWeight:
+		f, ok := parseNumber(text)
+		if !ok || f < 30 || f > 300 {
+			t.invalidNumber(bc, "وزن (کیلوگرم)", 30, 300, "۷۲.۵")
+			return true
+		}
+		t.answer(bc, "weight", f)
+
+	case stepGoal:
+		v, ok := parseGoal(text)
+		if !ok {
+			bc.ReplyKBD(ttext(bc, "invalid.choice", defaultInvalidChoice), goalRows)
+			return true
+		}
+		t.answer(bc, "goal", v)
+
+	case stepActivity:
+		v, ok := parseActivity(text)
+		if !ok {
+			bc.ReplyKBD(ttext(bc, "invalid.choice", defaultInvalidChoice), activityRows)
+			return true
+		}
+		t.answer(bc, "activity", v)
+
+	case stepDays:
+		n, ok := parseNumber(text)
+		days := int(n)
+		if !ok || days < 1 || days > 7 {
+			t.invalidNumber(bc, "تعداد روزهای تمرین", 1, 7, "۳")
+			return true
+		}
+		t.answer(bc, "days", days)
+
+	case stepEquipment:
+		v, ok := parseEquipment(text)
+		if !ok {
+			bc.ReplyKBD(ttext(bc, "invalid.choice", defaultInvalidChoice), equipmentRows)
+			return true
+		}
+		t.answer(bc, "equipment", v)
+
+	case stepSport:
+		if text == labelOtherSport {
+			setStep(bc, stepSportOther)
+			bc.ReplyKBD(ttext(bc, "ask.sport_other", defaultAskSportOther), [][]string{{labelBack}})
+			return true
+		}
+		v, ok := parseSport(text)
+		if !ok {
+			bc.ReplyKBD(ttext(bc, "invalid.sport", defaultInvalidSport), sportRows)
+			return true
+		}
+		t.answer(bc, "sport", v)
+
+	case stepSportOther:
+		v, ok := parseSport(text)
+		if !ok {
+			bc.ReplyKBD(ttext(bc, "invalid.sport", defaultInvalidSport), [][]string{{labelBack}})
+			return true
+		}
+		t.answer(bc, "sport", v)
+
+	case stepLevel:
+		v, ok := parseLevel(text)
+		if !ok {
+			bc.ReplyKBD(ttext(bc, "invalid.choice", defaultInvalidChoice), levelRows)
+			return true
+		}
+		t.answer(bc, "level", v)
+
+	case stepHealth:
+		v, ok := parseHealth(text)
+		if !ok {
+			bc.ReplyKBD(ttext(bc, "invalid.health", defaultInvalidHealth), healthRows)
+			return true
+		}
+		t.answer(bc, "health", v)
+
+	case stepSummary:
+		t.handleSummary(bc, text)
+
+	case stepEdit:
+		t.handleEdit(bc, text)
+
+	case stepMain:
+		t.handleMain(bc, text)
+
+	case stepRevision:
+		t.generate(bc, text, true)
+
+	case stepError:
+		switch text {
+		case labelRetry:
+			t.retry(bc)
+		default:
+			bc.ReplyKBD(ttext(bc, "llm.error", defaultLLMError), errorRows)
+		}
+
+	case stepGenerating:
+		bc.Reply(fill(ttext(bc, "generating", defaultGenerating),
+			"sport", pStr(profileOf(bc), "sport")))
+
+	default:
+		t.showMain(bc)
+	}
+	return true
+}
+
+// --- onboarding ---
+
+func (t *Template) resetOnboarding(bc *engine.BotContext) {
+	data := stateData(bc)
+	for _, key := range []string{"profile", "plan", "revision", "pending", "editing"} {
+		delete(data, key)
+	}
+	data["step"] = stepGender
+	bc.State["scene"] = "coach"
+	bc.SaveState()
+	bc.ReplyKBD(ttext(bc, "welcome", defaultWelcome), genderRows)
+}
+
+// resumeOnboarding prompts the first unanswered field (or the saved step).
+func (t *Template) resumeOnboarding(bc *engine.BotContext) {
+	if step := stepOf(bc); step != "" && step != stepMain && step != stepError &&
+		step != stepGenerating && step != stepSummary {
+		t.prompt(bc, step)
+		return
+	}
+	p := profileOf(bc)
+	for _, step := range []string{stepGender, stepAge, stepHeight, stepWeight, stepGoal,
+		stepActivity, stepDays, stepEquipment, stepSport, stepLevel, stepHealth} {
+		if fieldMissing(p, step) {
+			if stepOf(bc) == "" {
+				bc.State["scene"] = "coach"
+				stateData(bc)["step"] = step
+				bc.SaveState()
+			}
+			t.prompt(bc, step)
+			return
+		}
+	}
+	t.showSummary(bc)
+}
+
+func fieldMissing(p map[string]any, step string) bool {
+	switch step {
+	case stepGender:
+		return pStr(p, "gender") == ""
+	case stepAge:
+		return pInt(p, "age") <= 0
+	case stepHeight:
+		return pInt(p, "height") <= 0
+	case stepWeight:
+		return pFloat(p, "weight") <= 0
+	case stepGoal:
+		return pStr(p, "goal") == ""
+	case stepActivity:
+		return pStr(p, "activity") == ""
+	case stepDays:
+		return pInt(p, "days") <= 0
+	case stepEquipment:
+		return pStr(p, "equipment") == ""
+	case stepSport:
+		return pStr(p, "sport") == ""
+	case stepLevel:
+		return pStr(p, "level") == ""
+	case stepHealth:
+		return pStr(p, "health") == ""
+	}
+	return true
+}
+
+func (t *Template) prompt(bc *engine.BotContext, step string) {
+	switch step {
+	case stepGender:
+		bc.ReplyKBD(ttext(bc, "ask.gender", defaultAskGender), genderRows)
+	case stepAge:
+		bc.ReplyKBD(ttext(bc, "ask.age", defaultAskAge), [][]string{{labelHome}})
+	case stepHeight:
+		bc.ReplyKBD(ttext(bc, "ask.height", defaultAskHeight), [][]string{{labelHome}})
+	case stepWeight:
+		bc.ReplyKBD(ttext(bc, "ask.weight", defaultAskWeight), [][]string{{labelHome}})
+	case stepGoal:
+		bc.ReplyKBD(ttext(bc, "ask.goal", defaultAskGoal), goalRows)
+	case stepActivity:
+		bc.ReplyKBD(ttext(bc, "ask.activity", defaultAskActivity), activityRows)
+	case stepDays:
+		bc.ReplyKBD(ttext(bc, "ask.days", defaultAskDays), dayRows)
+	case stepEquipment:
+		bc.ReplyKBD(ttext(bc, "ask.equipment", defaultAskEquipment), equipmentRows)
+	case stepSport:
+		bc.ReplyKBD(ttext(bc, "ask.sport", defaultAskSport), sportRows)
+	case stepSportOther:
+		bc.ReplyKBD(ttext(bc, "ask.sport_other", defaultAskSportOther), [][]string{{labelBack}})
+	case stepLevel:
+		bc.ReplyKBD(fill(ttext(bc, "ask.level", defaultAskLevel),
+			"sport", pStr(profileOf(bc), "sport")), levelRows)
+	case stepHealth:
+		bc.ReplyKBD(ttext(bc, "ask.health", defaultAskHealth), healthRows)
+	case stepSummary:
+		t.showSummary(bc)
+	case stepEdit:
+		t.showEditMenu(bc)
+	case stepMain:
+		t.showMain(bc)
+	case stepRevision:
+		t.askRevision(bc)
+	}
+}
+
+// answer stores a field and advances (or returns to the summary while editing).
+func (t *Template) answer(bc *engine.BotContext, key string, value any) {
+	setField(bc, key, value)
+	step := fieldStep(key)
+	if isEditing(bc) {
+		setEditing(bc, false)
+		t.showSummary(bc)
+		return
+	}
+	next := nextStep(step)
+	if next == stepSummary {
+		t.showSummary(bc)
+		return
+	}
+	setStep(bc, next)
+	t.prompt(bc, next)
+}
+
+func (t *Template) answerNumber(bc *engine.BotContext, key, text string, min, max int, label, example string) {
+	f, ok := parseNumber(text)
+	n := int(f)
+	if !ok || n < min || n > max {
+		t.invalidNumber(bc, label, min, max, example)
+		return
+	}
+	t.answer(bc, key, n)
+}
+
+func (t *Template) invalidNumber(bc *engine.BotContext, label string, min, max int, example string) {
+	msg := fill(ttext(bc, "invalid.number", defaultInvalidNumber),
+		"field", label,
+		"min", strconv.Itoa(min),
+		"max", strconv.Itoa(max),
+		"example", example)
+	bc.ReplyKBD(msg, [][]string{{labelHome}})
+}
+
+func fieldStep(key string) string {
+	switch key {
+	case "gender":
+		return stepGender
+	case "age":
+		return stepAge
+	case "height":
+		return stepHeight
+	case "weight":
+		return stepWeight
+	case "goal":
+		return stepGoal
+	case "activity":
+		return stepActivity
+	case "days":
+		return stepDays
+	case "equipment":
+		return stepEquipment
+	case "sport":
+		return stepSport
+	case "level":
+		return stepLevel
+	case "health":
+		return stepHealth
+	}
+	return stepSummary
+}
+
+func nextStep(step string) string {
+	order := []string{stepGender, stepAge, stepHeight, stepWeight, stepGoal,
+		stepActivity, stepDays, stepEquipment, stepSport, stepLevel, stepHealth, stepSummary}
+	for i, s := range order {
+		if s == step {
+			return order[i+1]
+		}
+	}
+	return stepSummary
+}
+
+func (t *Template) showSummary(bc *engine.BotContext) {
+	setEditing(bc, false)
+	setStep(bc, stepSummary)
+	p := profileOf(bc)
+	msg := fill(ttext(bc, "summary", defaultSummary),
+		"gender", pStr(p, "gender"),
+		"age", strconv.Itoa(pInt(p, "age")),
+		"height", strconv.Itoa(pInt(p, "height")),
+		"weight", pWeight(p),
+		"goal", pStr(p, "goal"),
+		"activity", pStr(p, "activity"),
+		"days", strconv.Itoa(pInt(p, "days")),
+		"equipment", pStr(p, "equipment"),
+		"sport", pStr(p, "sport"),
+		"level", pStr(p, "level"),
+		"health", pStr(p, "health"))
+	bc.ReplyKBD(msg, summaryRows)
+}
+
+func (t *Template) handleSummary(bc *engine.BotContext, text string) {
+	switch text {
+	case labelConfirm:
+		t.generate(bc, "", false)
+	case labelEditProfile:
+		t.showEditMenu(bc)
+	case labelRestart, labelNewPlan:
+		t.resetOnboarding(bc)
+	default:
+		bc.ReplyKBD(ttext(bc, "invalid.choice", defaultInvalidChoice), summaryRows)
+	}
+}
+
+func (t *Template) showEditMenu(bc *engine.BotContext) {
+	setEditing(bc, false)
+	setStep(bc, stepEdit)
+	bc.ReplyKBD(ttext(bc, "edit.menu", defaultEditMenu), editRows)
+}
+
+func (t *Template) handleEdit(bc *engine.BotContext, text string) {
+	for _, f := range editFieldSteps {
+		if text == f.label {
+			setEditing(bc, true)
+			setStep(bc, f.step)
+			t.prompt(bc, f.step)
+			return
+		}
+	}
+	// Accept the bare field name too («قد» instead of «📏 قد»).
+	for _, f := range editFieldSteps {
+		name := strings.TrimSpace(strings.TrimLeft(f.label, "👤🎂📏⚖️🎯🚶📅🏋️🏅📊🩺 "))
+		if text == name {
+			setEditing(bc, true)
+			setStep(bc, f.step)
+			t.prompt(bc, f.step)
+			return
+		}
+	}
+	bc.ReplyKBD(ttext(bc, "invalid.choice", defaultInvalidChoice), editRows)
+}
+
+// --- main menu / plan / revision ---
+
+func (t *Template) showMain(bc *engine.BotContext) {
+	setStep(bc, stepMain)
+	bc.ReplyKBD(ttext(bc, "main", defaultMain), mainRows(bc))
+}
+
+func mainRows(bc *engine.BotContext) [][]string {
+	if plan, _ := stateData(bc)["plan"].(string); strings.TrimSpace(plan) != "" {
+		return mainPlanRows
+	}
+	if profileComplete(profileOf(bc)) {
+		return mainReadyRows
+	}
+	return mainStartRows
+}
+
+func (t *Template) showPlanOrPrompt(bc *engine.BotContext) {
+	if plan, _ := stateData(bc)["plan"].(string); strings.TrimSpace(plan) != "" {
+		t.sendPlan(bc, plan)
+		return
+	}
+	if profileComplete(profileOf(bc)) {
+		t.generate(bc, "", false)
+		return
+	}
+	t.resumeOnboarding(bc)
+}
+
+func (t *Template) sendPlan(bc *engine.BotContext, plan string) {
+	setStep(bc, stepMain)
+	t.sendPlanChunks(bc, plan)
+	bc.ReplyKBD(ttext(bc, "plan.ready", defaultPlanReady), mainRows(bc))
+}
+
+func (t *Template) sendPlanChunks(bc *engine.BotContext, plan string) {
+	title := fill(ttext(bc, "plan.title", defaultPlanTitle),
+		"sport", pStr(profileOf(bc), "sport"))
+	text := strings.TrimSpace(title + "\n\n" + plan)
+	for _, chunk := range splitMessage(text, 3800) {
+		bc.Reply(chunk)
+	}
+}
+
+func (t *Template) handleMain(bc *engine.BotContext, text string) {
+	plan, _ := stateData(bc)["plan"].(string)
+	switch text {
+	case labelMyPlan:
+		t.showPlanOrPrompt(bc)
+	case labelEditPlan:
+		t.askRevision(bc)
+	case labelNewPlan, labelRestart:
+		t.resetOnboarding(bc)
+	case labelEditProfile:
+		t.showEditMenu(bc)
+	case labelBuildPlan, labelStartAnswers:
+		t.resumeOnboarding(bc)
+	case labelHelp:
+		bc.Reply(ttext(bc, "help", defaultHelp))
+	default:
+		// Free text after a plan is treated as a revision request, which is
+		// exactly how users ask for «فشار خون دارم» adjustments.
+		if strings.TrimSpace(plan) != "" {
+			t.generate(bc, text, true)
+			return
+		}
+		bc.ReplyKBD(ttext(bc, "unknown", defaultUnknown), mainRows(bc))
+	}
+}
+
+func (t *Template) askRevision(bc *engine.BotContext) {
+	if plan, _ := stateData(bc)["plan"].(string); strings.TrimSpace(plan) == "" {
+		bc.ReplyKBD(ttext(bc, "no.plan", defaultNoPlan), mainRows(bc))
+		return
+	}
+	setStep(bc, stepRevision)
+	bc.ReplyKBD(ttext(bc, "ask.revision", defaultAskRevision), revisionRows)
+}
+
+func (t *Template) retry(bc *engine.BotContext) {
+	data := stateData(bc)
+	if pending, _ := data["pending"].(string); pending == "revise" {
+		revision, _ := data["revision"].(string)
+		t.generate(bc, revision, true)
+		return
+	}
+	t.generate(bc, "", false)
+}
+
+// --- LLM generation ---
+
+const systemPrompt = `تو یک مربی ورزشی حرفه‌ای و فارسی‌زبان هستی. وظیفه‌ات نوشتن برنامهٔ تمرینی شخصی‌سازی‌شده، ایمن و قابل اجراست.
+
+قوانین سخت:
+- فقط از اطلاعاتی که کاربر داده استفاده کن. عدد، سابقه یا ادعای پزشکی از خودت نساز.
+- برنامه را کامل و روزبه‌روز بنویس: گرم‌کردن، حرکات اصلی با ست/تکرار/استراحت، و سردکردن.
+- اگر کاربر بیماری، آسیب یا محدودیت دارد، حرکات پرخطر را حذف یا با گزینهٔ ایمن‌تر جایگزین کن و صریح بگو که قبل از شروع با پزشک هماهنگ کند.
+- هیچ‌وقت تشخیص پزشکی نده و هیچ دارو یا درمانی تجویز نکن.
+- اگر تجهیزات کاربر محدود است، جایگزین‌های بدون تجهیزات بده.
+- پاسخ را فارسی روان و متنی بنویس؛ از جدول مارک‌داون استفاده نکن. از خط جدید، بولت ساده (•) و ایموجی کم استفاده کن.
+- برنامه حداکثر حدود ۳۵۰۰ کاراکتر باشد تا در تلگرام جا شود.
+- اگر کاربر درخواست اصلاح داده، کل برنامه را با اعمال آن اصلاح از نو بنویس و در یک خط کوتاه بگو چه چیزی عوض شد.
+- در پایان یک نکتهٔ ایمنی و یک پیشنهاد کوتاه برای پیگیری بده.`
+
+func buildPrompt(bc *engine.BotContext, revision string, isRevision bool) string {
+	p := profileOf(bc)
+	planDays := bc.PriceInt("coach_plan_days", 7)
+	plan, _ := stateData(bc)["plan"].(string)
+
+	var b strings.Builder
+	b.WriteString("مشخصات کاربر:\n")
+	fmt.Fprintf(&b, "- جنسیت: %s\n", pStr(p, "gender"))
+	fmt.Fprintf(&b, "- سن: %d سال\n", pInt(p, "age"))
+	fmt.Fprintf(&b, "- قد: %d سانتی‌متر\n", pInt(p, "height"))
+	fmt.Fprintf(&b, "- وزن: %s کیلوگرم\n", pWeight(p))
+	fmt.Fprintf(&b, "- هدف: %s\n", pStr(p, "goal"))
+	fmt.Fprintf(&b, "- سطح فعالیت روزانه: %s\n", pStr(p, "activity"))
+	fmt.Fprintf(&b, "- تعداد روز تمرین در هفته: %d\n", pInt(p, "days"))
+	fmt.Fprintf(&b, "- تجهیزات: %s\n", pStr(p, "equipment"))
+	fmt.Fprintf(&b, "- ورزش انتخابی: %s\n", pStr(p, "sport"))
+	fmt.Fprintf(&b, "- سطح تجربه: %s\n", pStr(p, "level"))
+	fmt.Fprintf(&b, "- وضعیت سلامت و محدودیت‌ها: %s\n", pStr(p, "health"))
+	fmt.Fprintf(&b, "\nبرنامه باید برای %d روز طراحی شود و دقیقاً روی روزهای تمرین انتخابی کاربر (%d روز در هفته) تقسیم شود.\n", planDays, pInt(p, "days"))
+
+	if isRevision {
+		b.WriteString("\nبرنامهٔ فعلی:\n")
+		b.WriteString(plan)
+		b.WriteString("\n\nدرخواست اصلاح کاربر:\n")
+		b.WriteString(strings.TrimSpace(revision))
+		b.WriteString("\n\nلطفاً برنامه را کامل و از نو با اعمال این اصلاح بنویس. اگر درخواست کاربر با اطلاعات بدنی یا ایمنی تناقض دارد، در یک جمله توضیح بده و ایمن‌ترین جایگزین را انتخاب کن.")
+	} else {
+		b.WriteString("\nلطفاً یک برنامهٔ کامل، روزبه‌روز و قابل اجرا بساز. برای شروع، هدف کلی و تعداد جلسات را مشخص کن؛ برای هر روز تمرین، حرکات و حجم مناسب سطح کاربر را بنویس.")
+	}
+	return b.String()
+}
+
+func (t *Template) generate(bc *engine.BotContext, revision string, isRevision bool) {
+	p := profileOf(bc)
+	if !profileComplete(p) {
+		t.resumeOnboarding(bc)
+		return
+	}
+
+	data := stateData(bc)
+	if isRevision {
+		data["pending"] = "revise"
+		data["revision"] = strings.TrimSpace(revision)
+	} else {
+		data["pending"] = "generate"
+		delete(data, "revision")
+	}
+
+	client, _ := bc.Data["llm"].(*llm.Client)
+	if client == nil || !client.Enabled() {
+		setStep(bc, stepError)
+		bc.ReplyKBD(ttext(bc, "llm.disabled", defaultLLMDisabled), errorRows)
+		return
+	}
+
+	setStep(bc, stepGenerating)
+	bc.Reply(fill(ttext(bc, "generating", defaultGenerating),
+		"sport", pStr(p, "sport")))
+
+	out, err := client.Chat(context.Background(), systemPrompt, []llm.Message{{
+		Role:    "user",
+		Content: buildPrompt(bc, revision, isRevision),
+	}})
+	if err != nil {
+		log.Printf("[coach] llm: %v", err)
+		setStep(bc, stepError)
+		bc.ReplyKBD(ttext(bc, "llm.error", defaultLLMError), errorRows)
+		return
+	}
+	plan := sanitizePlan(out)
+	if plan == "" {
+		log.Printf("[coach] llm returned an empty plan")
+		setStep(bc, stepError)
+		bc.ReplyKBD(ttext(bc, "llm.error", defaultLLMError), errorRows)
+		return
+	}
+
+	data["plan"] = plan
+	delete(data, "pending")
+	delete(data, "revision")
+	setStep(bc, stepMain)
+	t.sendPlanChunks(bc, plan)
+	bc.ReplyKBD(ttext(bc, "plan.ready", defaultPlanReady), mainRows(bc))
+}
+
+// --- parsing ---
+
+var numberRe = regexp.MustCompile(`\d+(?:[.,]\d+)?`)
+
+func normalizeDigits(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r >= '۰' && r <= '۹':
+			b.WriteRune(r - '۰' + '0')
+		case r >= '٠' && r <= '٩':
+			b.WriteRune(r - '٠' + '0')
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func parseNumber(s string) (float64, bool) {
+	s = strings.ReplaceAll(normalizeDigits(s), "٫", ".")
+	// «۷۲/۵» is a common Persian way to write a decimal weight.
+	s = strings.ReplaceAll(s, "/", ".")
+	m := numberRe.FindString(s)
+	if m == "" {
+		return 0, false
+	}
+	m = strings.ReplaceAll(m, ",", ".")
+	f, err := strconv.ParseFloat(m, 64)
+	if err != nil {
+		return 0, false
+	}
+	return f, true
+}
+
+func commandOf(text string) string {
+	if !strings.HasPrefix(text, "/") {
+		return ""
+	}
+	if i := strings.Index(text, "@"); i > 0 {
+		text = text[:i]
+	}
+	return strings.ToLower(strings.TrimSpace(text))
+}
+
+func parseGender(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	switch s {
+	case "👨 مرد", "مرد", "آقا", "پسر", "male", "m", "man":
+		return "مرد", true
+	case "👩 زن", "زن", "خانم", "دختر", "female", "f", "woman":
+		return "زن", true
+	}
+	low := strings.ToLower(s)
+	if strings.Contains(low, "مرد") || strings.Contains(low, "آقا") || strings.Contains(low, "male") {
+		return "مرد", true
+	}
+	if strings.Contains(low, "زن") || strings.Contains(low, "خانم") || strings.Contains(low, "female") {
+		return "زن", true
+	}
+	return "", false
+}
+
+func parseGoal(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	options := []struct {
+		value    string
+		keywords []string
+	}{
+		{"کاهش وزن", []string{"کاهش", "لاغری", "چربی", "وزن کم"}},
+		{"عضله‌سازی", []string{"عضله", "حجم", "بدنسازی", "قدرت"}},
+		{"آمادگی جسمانی", []string{"آمادگی", "تناسب", "سلامت", "انرژی"}},
+		{"انعطاف و آرامش", []string{"انعطاف", "یوگا", "آرامش", "استرس"}},
+		{"عملکرد ورزشی", []string{"عملکرد", "ورزشی", "مسابقه", "سرعت"}},
+	}
+	return matchOption(s, options)
+}
+
+func parseActivity(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	options := []struct {
+		value    string
+		keywords []string
+	}{
+		{"خیلی فعال", []string{"خیلی", "کار یدی", "حرفه", "هر روز"}},
+		// «نسبتاً فعال» and «کم‌تحرک» both contain «فعال»/«تحرک», so they must
+		// be matched before the generic «فعال» keyword.
+		{"نسبتاً فعال", []string{"نسبت", "پیاده", "کمی"}},
+		{"کم‌تحرک", []string{"کم", "پشت میز", "بی‌تحرک", "بدون فعالیت"}},
+		{"فعال", []string{"فعال", "۳ بار", "سه بار", "ورزش"}},
+	}
+	return matchOption(s, options)
+}
+
+func parseEquipment(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	options := []struct {
+		value    string
+		keywords []string
+	}{
+		{"باشگاه کامل", []string{"باشگاه", "جیم", "دستگاه"}},
+		{"دمبل و کش در خانه", []string{"دمبل", "کش", "خانه", "هالتر"}},
+		{"فقط وزن بدن", []string{"وزن بدن", "بدون تجهیزات", "هیچ", "فقط بدن"}},
+		{"تجهیزات ورزش خاص", []string{"تجهیزات", "دوچرخه", "استخر", "خاص", "توپ"}},
+	}
+	return matchOption(s, options)
+}
+
+func parseLevel(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	options := []struct {
+		value    string
+		keywords []string
+	}{
+		{"مبتدی", []string{"مبتدی", "شروع", "تازه", "کمتر از"}},
+		{"پیشرفته", []string{"پیشرفته", "حرفه", "زیاد", "بیش از ۲"}},
+		{"متوسط", []string{"متوسط", "میانه", "حد وسط"}},
+	}
+	return matchOption(s, options)
+}
+
+func matchOption(s string, options []struct {
+	value    string
+	keywords []string
+}) (string, bool) {
+	for _, o := range options {
+		if s == o.value {
+			return o.value, true
+		}
+	}
+	low := strings.ToLower(s)
+	for _, o := range options {
+		for _, k := range o.keywords {
+			if strings.Contains(low, strings.ToLower(k)) {
+				return o.value, true
+			}
+		}
+	}
+	return "", false
+}
+
+// knownSports canonicalises the example buttons and common typed variants.
+func parseSport(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" || len([]rune(s)) > 80 {
+		return "", false
+	}
+	low := strings.ToLower(s)
+	aliases := []struct {
+		value    string
+		keywords []string
+	}{
+		{"بدنسازی / فیتنس", []string{"بدنساز", "فیتنس", "باشگاه", "bodybuild"}},
+		{"دویدن", []string{"دویدن", "روینگ", "run", "jog"}},
+		{"شنا", []string{"شنا", "swim"}},
+		{"ورزش رزمی", []string{"رزمی", "بوکس", "کاراته", "mma", "کیک", "جودو"}},
+		{"یوگا / پیلاتس", []string{"یوگا", "پیلاتس", "yoga", "pilates"}},
+		{"کراس‌فیت", []string{"کراس", "crossfit"}},
+		{"فوتبال / ورزش تیمی", []string{"فوتبال", "والیبال", "بسکتبال", "تیمی", "futsal"}},
+		{"دوچرخه‌سواری", []string{"دوچرخه", "cycling", "bike"}},
+		{"پیاده‌روی", []string{"پیاده", "walk"}},
+		{"تنیس", []string{"تنیس", "tennis"}},
+		{"طناب‌زنی", []string{"طناب", "jump rope"}},
+		{"پارکور", []string{"پارکور", "parkour"}},
+	}
+	for _, a := range aliases {
+		if s == a.value {
+			return a.value, true
+		}
+	}
+	for _, a := range aliases {
+		for _, k := range a.keywords {
+			if strings.Contains(low, k) {
+				return a.value, true
+			}
+		}
+	}
+	// Free text is welcome here — the user may practise a sport we don't list.
+	return s, true
+}
+
+func parseHealth(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	if len([]rune(s)) > 500 {
+		return "", false
+	}
+	switch strings.ToLower(s) {
+	case "-", "ندارم", "هیچ", "سالم", "خیر", "no", "none", "هیچ موردی ندارم", "موردی ندارم":
+		return "ندارد", true
+	}
+	if strings.Contains(s, "ندارم") && len([]rune(s)) < 40 {
+		return "ندارد", true
+	}
+	return s, true
+}
+
+// --- formatting ---
+
+func sanitizePlan(s string) string {
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	s = strings.NewReplacer(
+		"**", "", "__", "", "`", "",
+		"### ", "", "## ", "", "# ", "",
+	).Replace(s)
+	lines := strings.Split(s, "\n")
+	for i, line := range lines {
+		t := strings.TrimSpace(line)
+		if strings.HasPrefix(t, "* ") {
+			lines[i] = "• " + strings.TrimPrefix(t, "* ")
+		} else if strings.HasPrefix(t, "- ") {
+			lines[i] = "• " + strings.TrimPrefix(t, "- ")
+		}
+	}
+	s = strings.TrimSpace(strings.Join(lines, "\n"))
+	if r := []rune(s); len(r) > 12000 {
+		s = string(r[:12000])
+		if i := strings.LastIndex(s, "\n"); i > 1000 {
+			s = s[:i]
+		}
+	}
+	return strings.TrimSpace(s)
+}
+
+// splitMessage breaks a long plan on line boundaries, never inside a rune, so
+// Persian text is not corrupted and every chunk stays below Telegram's 4096.
+func splitMessage(s string, limit int) []string {
+	r := []rune(strings.TrimSpace(s))
+	var out []string
+	for len(r) > limit {
+		cut := limit
+		for i := limit; i > limit/2; i-- {
+			if r[i-1] == '\n' {
+				cut = i
+				break
+			}
+		}
+		chunk := strings.TrimRight(string(r[:cut]), "\n \t")
+		if chunk != "" {
+			out = append(out, chunk)
+		}
+		r = r[cut:]
+		for len(r) > 0 && (r[0] == '\n' || r[0] == ' ' || r[0] == '\t') {
+			r = r[1:]
+		}
+	}
+	if tail := strings.TrimSpace(string(r)); tail != "" {
+		out = append(out, tail)
+	}
+	return out
+}

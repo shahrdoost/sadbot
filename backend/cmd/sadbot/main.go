@@ -20,6 +20,7 @@ import (
 	"sadbot/internal/api"
 	"sadbot/internal/api/handlers"
 	bomblandpkg "sadbot/internal/bombland"
+	coachpkg "sadbot/internal/coach"
 	"sadbot/internal/config"
 	contentpkg "sadbot/internal/content"
 	datingpkg "sadbot/internal/dating"
@@ -115,6 +116,8 @@ func main() {
 	registry.Register(anonychatTemplate)
 	tapearnTemplate := &tapearnpkg.Template{}
 	registry.Register(tapearnTemplate)
+	coachTemplate := &coachpkg.Template{}
+	registry.Register(coachTemplate)
 
 	userStore := runtime.NewUserStoreAdapter(userRepo)
 	eventStore := runtime.NewEventStoreAdapter(eventRepo)
