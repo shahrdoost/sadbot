@@ -115,8 +115,12 @@ async def main():
     d = D(c, BOT)
     await d.open()
 
-    r = await d.send("/start")
-    rec("/start", r, contains="مربی هوشمند")
+    # Start from a clean profile so the run is deterministic even if an earlier
+    # attempt stopped mid-onboarding.
+    r = await d.send("/new", wait=20.0)
+    rec("/new", r, contains="مربی هوشمند")
+    r = await d.send("/start", wait=20.0)
+    rec("/start", r)
 
     answers = [
         ("gender", "👨 مرد"),
@@ -132,7 +136,7 @@ async def main():
         ("health", "ندارم"),
     ]
     for name, text in answers:
-        r = await d.send(text)
+        r = await d.send(text, wait=25.0)
         rec(f"answer:{name}", r)
 
     # Summary screen.

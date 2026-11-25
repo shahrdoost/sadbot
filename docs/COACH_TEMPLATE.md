@@ -138,5 +138,16 @@ docker exec -i sadbot-db psql -U sadbot -d sadbot -At -F '|' \
 docker logs --since 10m sadbot-backend 2>&1 | grep '\[coach\]'
 ```
 
-اگر `llm http 401/403` دیدید کلید/مدل sadgpt را در `.env` چک کنید؛
+اگر `llm http 401/403` دیدید کلید sadgpt را در `.env` چک کنید.
+اگر `llm http 404` دیدید یعنی شناسهٔ مدل روی درگاه وجود ندارد؛ لیست مدل‌ها را
+بگیرید و `LLM_MODEL` را به یکی از آن‌ها تغییر دهید (سپس
+`docker compose ... up -d --no-deps backend` تا env تازه اعمال شود):
+
+```bash
+set -a && . ./.env && set +a
+curl -sS "$LLM_BASE_URL/models" -H "Authorization: Bearer $LLM_API_KEY" \
+  | python3 -c 'import sys,json; [print(m["id"]) for m in json.load(sys.stdin)["data"] if "mimo" in m["id"]]'
+```
+
 اگر `timeout` بود `LLM_MODEL` را سبک‌تر کنید یا دوباره تلاش کنید.
+مدل فعلی production: `xiaomi/mimo-v2.6-flash`.
