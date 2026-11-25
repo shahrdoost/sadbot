@@ -318,10 +318,16 @@ func (c *Collector) processMessage(ctx context.Context, botID uuid.UUID, account
 	post.CleanedText = strPtr(cleaned)
 
 	// deterministic ad gate (every publish path): contests, VIP notices,
-	// price lists, betting promos and sold ad slots never ship — even when
-	// the model keeps them (or rewords them just enough to slip past)
-	if looksLikePromo(cleaned) || looksLikePromo(raw) {
-		log.Printf("[content] bot %s: promo/ad dropped (msg %d)", botID, m.ID)
+	// price lists, sales/discount copy and betting promos never ship — even
+	// when the model keeps them (or rewords them just enough to slip past).
+	// Both the model output and the source text are checked; the matched
+	// marker is logged for diagnosis.
+	hit := promoHit(cleaned)
+	if hit == "" {
+		hit = promoHit(raw)
+	}
+	if hit != "" {
+		log.Printf("[content] bot %s: promo/ad dropped (msg %d, hit %q)", botID, m.ID, hit)
 		post.Status = domain.ContentStatusNoContent
 		_ = c.store.InsertPost(ctx, post)
 		return

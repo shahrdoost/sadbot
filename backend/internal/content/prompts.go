@@ -26,9 +26,15 @@ Clean the following post:
   private-channel memberships (عضو کانال خصوصی، تمایل دارند عضو شوند,
   کی بخریم/کی بفروشیم signal groups), "به آیدی زیر مراجعه کنید" invites,
   betting/gambling promos (شرط‌بندی، کازینو، ضرایب بالا، کد هدیه، شارژ حساب،
-  سایت‌های شرط‌بندی), sold ad slots or placements ("YOUR PROXY HERE",
+  سایت‌های شرط‌بندی، دربی بت), sold ad slots or placements ("YOUR PROXY HERE",
   "reserve your spot", "50% off", جایگاه تبلیغ، تبلیغ شما),
-  app-download promos (دانلود اپلیکیشن، اپلیکیشن اندروید)
+  app-download promos (دانلود اپلیکیشن، اپلیکیشن اندروید، اپلیکیشن رسمی سایت),
+  discount/coupon/sale copy (تخفیف، کد تخفیف، بلک فرایدی، حراج، فروش ویژه,
+  «فقط N نفر اول», «فرصت محدود», «ظرفیت محدود», «از دست نده», «همین الان خرید کن»),
+  VPN/subscription service sales (سرویس حرفه‌ای، «۷ لوکیشن»، بدون تبلیغات،
+  اپلیکیشن رسمی سایت), top-up/deposit methods (شارژ ریالی، ووچر، کریپتو، تتر),
+  daily-profit promises (کسب سود روزانه، «۱ تا ۲ میلیون با فوتبال»), join CTAs
+  («جوین شید»، «زود جوین شید»، «مدت قرار گیری لینک ۲۰ دقیقه»)
 - Keep the actual news, analysis, numbers and facts — preserve meaning
 - Write natural, tidy Persian
 - Output ONLY the cleaned text. If nothing meaningful remains, output exactly: NO_CONTENT`
@@ -76,6 +82,58 @@ var promoMarkers = []string{
 	// sold ad slots / placements and app-download promos («YOUR PROXY HERE»)
 	"your proxy here", "reserve your spot", "first slot", "50% off", "ad slot",
 	"جایگاه تبلیغ", "تبلیغ شما", "اپلیکیشن اندروید", "دانلود اپلیکیشن",
+	// discount / sale / scarcity copy (reported 2026-11-25: a Black-Friday
+	// VPN sale, a «دربی بت» app ad and a football-profit ad all shipped to
+	// @mr_vpn_here). "تخفیف" is deliberately a standalone marker: on a
+	// VPN/content channel, discount copy is a sales post, not news.
+	"تخفیف", "کد تخفیف", "فروش ویژه", "حراج", "بلک فرایدی", "black friday",
+	"blackfriday", "cyber monday", "فرصت محدود", "ظرفیت محدود", "تعداد محدود",
+	"نفر اول", "از دست نده", "خرید کن", "ربات خرید", "جوین",
+	"مدت قرار گیری", "قرارگیری لینک",
+	// join / click CTAs (the link itself is stripped before publishing, so the
+	// CTA word is the only remaining signal)
+	"بپیوند", "عضو شوید", "عضو بشید", "کانال ما", "کلیک کنید", "کلیک کن",
+	// betting brands and daily-profit promises
+	"دربی بت", "سایت بت", "بت فوروارد", "کسب سود", "سود روزانه", "درآمد روزانه",
+	// deposit / top-up methods (paid service copy)
+	"شارژ ریالی", "شارژ با ووچر", "ووچر", "شارژ با کریپتو", "شارژ با تتر",
+	// app / service sales
+	"اپلیکیشن رسمی", "اپلیکیشن سایت",
+}
+
+// promoText normalizes text for ad matching: lowercase, ZWNJ removed, Arabic
+// yeh/kaf folded to Persian, Persian/Arabic digits to ASCII. Source channels
+// and the model mix all these spellings ("پیش‌بینی"/"پیشبینی", "۲۵"/"25").
+func promoText(s string) string {
+	s = strings.ToLower(foldZWNJ(s))
+	s = strings.NewReplacer("ي", "ی", "ك", "ک").Replace(s)
+	return faToEnDigits.Replace(s)
+}
+
+var faToEnDigits = strings.NewReplacer(
+	"۰", "0", "۱", "1", "۲", "2", "۳", "3", "۴", "4",
+	"۵", "5", "۶", "6", "۷", "7", "۸", "8", "۹", "9",
+	"٠", "0", "١", "1", "٢", "2", "٣", "3", "٤", "4",
+	"٥", "5", "٦", "6", "٧", "7", "٨", "8", "٩", "9",
+)
+
+// promoPatterns catch ad shapes that a flat marker list can't express without
+// false positives: discount-plus-percent, deposit rails, an app/APK pitch,
+// a «N locations» VPN plan and the ad-free streaming bundle.
+var promoPatterns = []*regexp.Regexp{
+	// «تخفیف ویژه ۲۵ درصدی»، «۶۰٪ تخفیف»
+	regexp.MustCompile(`تخفیف[^\n]{0,25}(?:[0-9]+\s*(?:درصد|٪|%)|کد|فرصت|محدود)`),
+	regexp.MustCompile(`[0-9]+\s*(?:درصد|٪|%)[^\n]{0,20}(?:تخفیف|off)`),
+	// «امکان شارژ ریالی، ووچر، کریپتو»
+	regexp.MustCompile(`شارژ[^\n]{0,30}(?:ریالی|ووچر|کریپتو|رمزارز|تتر|دلاری)`),
+	// «اپلیکشن رسمی سایت» / «اپلیکیشن را نصب کنید» (source writes both forms)
+	regexp.MustCompile(`اپلیک(?:ی)?شن[^\n]{0,20}(?:رسمی|سایت|دانلود|نصب|بگیرید)`),
+	// «دسترسی به ۷ لوکیشن»
+	regexp.MustCompile(`[0-9]+\s*لوکیشن`),
+	// «یوتیوب، اسپاتیفای و ساندکلود بدون تبلیغات مزاحم»
+	regexp.MustCompile(`(?:یوتیوب|اسپاتیفای|ساندکلود|نتفلیکس)[^\n]{0,40}بدون\s*تبلیغات`),
+	// betting brands: «دربی بت» / «دربیبت»
+	regexp.MustCompile(`(?:دربی|پارس|بیگ|کینگ|شاه|لوتو|ملت)\s*بت\b`),
 }
 
 func containsAny(s string, subs []string) bool {
@@ -106,17 +164,27 @@ func stripSourceCredits(s string) string {
 }
 
 // looksLikePromo is the deterministic guard behind the LLM: contests, VIP
-// notices and price lists must not reach the channel. Matching is
-// case-insensitive so English ad copy ("YOUR PROXY HERE", "50% off") is caught
-// in any casing.
-func looksLikePromo(s string) bool {
-	folded := strings.ToLower(foldZWNJ(s))
+// notices, price lists and sales copy must not reach the channel. Matching is
+// case-insensitive and spelling-normalized (promoText) so English ad copy
+// ("YOUR PROXY HERE", "50% off") and Persian variants are caught in any form.
+func looksLikePromo(s string) bool { return promoHit(s) != "" }
+
+// promoHit returns the marker/pattern that flagged s, or "" when the text
+// looks like free content. The hit is logged by the collector so a future
+// false positive/negative can be diagnosed from one log line.
+func promoHit(s string) string {
+	n := promoText(s)
 	for _, m := range promoMarkers {
-		if strings.Contains(folded, strings.ToLower(foldZWNJ(m))) {
-			return true
+		if strings.Contains(n, promoText(m)) {
+			return m
 		}
 	}
-	return false
+	for _, re := range promoPatterns {
+		if re.MatchString(n) {
+			return re.String()
+		}
+	}
+	return ""
 }
 
 // hasConfigURI reports whether the text carries a real subscription link.
@@ -138,7 +206,7 @@ var (
 	blankRunRe  = regexp.MustCompile(`\n{3,}`)
 	// no web links may ship (user: «هیچ لینکی نباید باشه») — only the brand
 	// promo line is added later. Markdown links keep their label text.
-	mdLinkRe = regexp.MustCompile(`\[([^\]]+)\]\([^)]*\)`)
+	mdLinkRe  = regexp.MustCompile(`\[([^\]]+)\]\([^)]*\)`)
 	webLinkRe = regexp.MustCompile(`(?i)(?:https?://|www\.)[^\s)\]]+`)
 	// bare host/path shapes without a scheme ("instagram.com/reel/x")
 	bareDomainRe = regexp.MustCompile(`(?i)\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|org|net|ir|io|co|me|tv|info|link|fun|app|dev|ai|xyz|shop|online|site|store|ly|gl|be|cc)(?:/[^\s)\]]*)?`)

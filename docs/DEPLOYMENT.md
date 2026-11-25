@@ -91,7 +91,7 @@ rsync -a -e '<ssh wrapper>' --exclude .git --exclude node_modules \
 cd /opt/sadbot && bash deploy/deploy.sh
 ```
 
-اگر `nc -z 127.0.0.1 10808` جواب نداد (ساکس خاموش)، `release.sh` را دور بزنید: rsync و ssh را با wrapper بدون ProxyCommand اجرا کنید؛ مسیر مستقیم در تست ۲۰۲۶-۱۱-۱۶ کار کرد. ترتیب «preflight → rsync → `deploy.sh` روی سرور» همان است و گیت تست داخل build دست‌نخورده می‌ماند.
+اگر `nc -z 127.0.0.1 10808` جواب نداد (ساکس خاموش)، `release.sh` را دور بزنید: rsync و ssh را با wrapper بدون ProxyCommand اجرا کنید؛ مسیر مستقیم در تست‌های ۲۰۲۶-۱۱-۱۶ و ۲۰۲۶-۱۱-۲۵ کار کرد (در ۲۵ نوامبر پورت ۲۲ مستقیم باز بود و `sshpass -e ssh …` بدون هیچ ProxyCommand دیپلوی را انجام داد). ترتیب «preflight → rsync → `deploy.sh` روی سرور» همان است و گیت تست داخل build دست‌نخورده می‌ماند.
 
 `deploy.sh`: `docker compose build` (تست‌ها داخل build اجرا می‌شوند) → `up -d` → انتظار health از `http://127.0.0.1:8085/api/health` → نمایش وضعیت کانتینرها.
 
@@ -167,6 +167,19 @@ cat deploy/e2e/explore_bots.py | /tmp/sb-ssh root@212.87.199.140 \
 | بات بعد از deploy «stopped» شد | (از ۲۰۲۶-۱۰-۱۸ دیگر عادی نیست — StopAll دیگر status را تغییر نمیدهد) اگر دیدید: `docker logs sadbot-backend \| grep runtime` + چک status در دیتابیس؛ در صورت نیاز `UPDATE bots SET status='running'` + ری‌استارت backend |
 | پیام منقضی-شد تکرار میرفت | (2026-10-17 رفع شد) سوییپر با مقدار `expired` که CHECK رد میکند → ردیف برای همیشه pending → اسپم هر دقیقه. حالا CAS با `failed` + اطلاع فقط یک بار؛ 남اگرده: `UPDATE payments SET status='failed' WHERE status='pending' AND created_at < now()-interval '15 minutes'` |
 | برای دیدن لاگ سوییپر | `docker logs sadbot-backend \| grep payment` |
+| لاگ حذف تبلیغ توسط گیت محتوا | `docker logs sadbot-backend \| grep 'promo/ad dropped'` — با `hit "…"` نشانهٔ برخوردکرده را می‌گوید |
+| حذف پست‌های تبلیغی از کانال | اول dry-run (پیش‌فرض): `cat deploy/ops/scrub_promo_posts.py \| /tmp/sb-ssh root@… "docker exec -i -e PYTHONPATH=/app -e SCRUB_LIMIT=2000 sadbot-tgsidecar python3 -"`؛ بعد از دیدن idها همان را با `-e APPLY=1` اجرا کنید |
+
+### پاکسازی پست‌های تبلیغی (`deploy/ops/scrub_promo_posts.py`)
+
+اسکریپت داخل کانتینر `sadbot-tgsidecar` اجرا می‌شود (از stdin پایپ می‌شود)، سشن MTProto را کپی می‌کند (سشن زنده قفل است)، پیام‌های کانال را اسکن و متن را با `norm` (حذف ZWNJ، تبدیل ي/ك عربی، ارقام فارسی/عربی به ASCII) نرمال می‌کند. امضاهای فعلی: کمپین «بلک‌فرایدی»، «دربی بت» و «کسب سود روزانه با فوتبال».
+
+- `SCRUB_LIMIT` — تعداد پیام آخر برای اسکن (پیش‌فرض ۳۰۰؛ برای پوشش چند هفته `2000` بدهید)
+- `SCRUB_CHANNEL` — پیش‌فرض `@mr_vpn_here`
+- `APPLY` — پیش‌فرض `0` (dry-run)؛ برای حذف `APPLY=1`
+- جدول `content_posts` را **دست نزنید**؛ رکوردهای published همان dedup کالکتور هستند و حذفشان باعث بازانتشار همان پیام‌های منبع می‌شود.
+
+نمونهٔ اجرای واقعی (۲۰۲۶-۱۱-۲۵): ۴۰ پیام (۲۷+۱۲+۱) حذف شد و اسکن بعدی صفر مورد برگرداند.
 
 ### نکات ایمنی
 

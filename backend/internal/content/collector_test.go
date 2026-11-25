@@ -619,10 +619,29 @@ func TestLooksLikePromo(t *testing.T) {
 		"Server: — YOUR PROXY HERE —\nPort: 443\nSecret: reserve your spot ↓\n\n👆 This is where your proxy could sit — a dedicated post at the time you pick.\n🎁 First slot 50% off.",
 		"🚀 وقتی شرط ‌هاتون رو توی ریتزوبت ثبت کنین ، علاوه از ضرایب بالا ، هفتگی با کد های هدیه کسب درآمد میکنید 🤑\n#شرطبندی\n♦️ آموزش شارژ حساب با کریپتو\n♦️ آموزش شارژ حساب  ریالی در ریتزوبت",
 		"♦️ آموزش شارژ حساب با کریپتو\n♦️ آموزش شارژ حساب  ریالی در ریتزوبت",
+		// reported 2026-11-25: a Black-Friday VPN sale, a «دربی بت» app ad
+		// and a football daily-profit ad shipped to @mr_vpn_here
+		"🖤🧨 بزرگ‌ترین فرصت خرید با تخفیف‌های ویژه بلک فرایدی!\n🎁 | تخفیف ویژه ۲۵ درصدی بدون محدودیت\nکد تخفیف: blackfriday\n🚨 | تخفیف فوق‌العاده ۶۰ درصدی، فقط برای ۵۰ نفر اول!\nکد تخفیف: blackfriday60\n💎 | یک سرویس حرفه‌ای، برای تمام نیازهای اینترنتی!\n🌍 | دسترسی به ۷ لوکیشن پرسرعت و پایدار\n🎬 | تجربه یوتیوب، اسپاتیفای و ساندکلود بدون تبلیغات مزاحم\n🖥 | دسترسی به تمام هوش مصنوعی ها بدون مشکل\n⏳ | ظرفیت تخفیف ویژه محدود است؛ فرصت رو از دست نده!\n🤖 | همین الان از ربات خرید کن:\n@mr_vpn_here ✅ آپدیت‌های روز را دنبال کنید",
+		"📲 اپلیکشن رسمی سایت دربی بت\n🌐\n💰 امکان شارژ ریالی ، ووچر ، کریپتو در کمترین زمان ممکن 🔥\n🆔\n@mr_vpn_here ✅ آپدیت‌های روز را دنبال کنید",
+		"کسب سود روزانه ۱ تا ۲ میلیون با فوتبال💵\n⏳ فرصت محدوده؛ زود جوین شید، می‌خوام بردارمش 👇🔥\nمدت قرار گیری لینک تنها ۲۰ دقیقه\n@mr_vpn_here ✅ آپدیت‌های روز را دنبال کنید",
+		// join CTA: the link is stripped before publishing, so the CTA is
+		// the only signal the gate can see
+		"🔥 کانفیگ رایگان امشب!\nبرای دریافت به کانال ما بپیوندید و روی لینک زیر کلیک کنید",
 	}
 	for _, s := range promo {
 		if !looksLikePromo(s) {
 			t.Errorf("want promo for %q", s)
+		}
+	}
+	// spelling/format variants of the same ad copy must be caught too:
+	// Arabic yeh/kaf, ZWNJ, Persian digits and no-space «دربیبت».
+	for _, s := range []string{
+		"تخفیف ويژه ٣٠ درصدي روي پلن‌ها",
+		"اپليكشن رسمي سايت دربيبت",
+		"كسب سود روزانه ۲ تا ۳ ميليون",
+	} {
+		if !looksLikePromo(s) {
+			t.Errorf("want promo for normalized variant %q", s)
 		}
 	}
 	keep := []string{
@@ -693,13 +712,17 @@ func TestCollectorTextOnlyDropsPromo(t *testing.T) {
 }
 
 // TestCollectorDropsReportedAds: the exact texts the user reported on
-// @mr_vpn_here (2026-11-11) — a sold ad slot and two betting promos — must
-// never publish, on the text path or the card path.
+// @mr_vpn_here — a sold ad slot and two betting promos (2026-11-11), then a
+// Black-Friday VPN sale, a «دربی بت» app ad and a football-profit ad
+// (2026-11-25) — must never publish, on the text path or the card path.
 func TestCollectorDropsReportedAds(t *testing.T) {
 	ads := []string{
 		"Server: — YOUR PROXY HERE —\nPort: 443\nSecret: reserve your spot ↓\n\n👆 This is where your proxy could sit — a dedicated post at the time you pick.\n🎁 First slot 50% off.",
 		"🚀 وقتی شرط ‌هاتون رو توی ریتزوبت ثبت کنین ، علاوه از ضرایب بالا ، هفتگی با کد های هدیه کسب درآمد میکنید 🤑\n#شرطبندی\n♦️ آموزش شارژ حساب با کریپتو\n♦️ آموزش شارژ حساب  ریالی در ریتزوبت",
 		"♦️ آموزش شارژ حساب با کریپتو\n♦️ آموزش شارژ حساب  ریالی در ریتزوبت",
+		"🖤🧨 بزرگ‌ترین فرصت خرید با تخفیف‌های ویژه بلک فرایدی!\n🎁 | تخفیف ویژه ۲۵ درصدی بدون محدودیت\nکد تخفیف: blackfriday\n🚨 | تخفیف فوق‌العاده ۶۰ درصدی، فقط برای ۵۰ نفر اول!\nکد تخفیف: blackfriday60\n💎 | یک سرویس حرفه‌ای، برای تمام نیازهای اینترنتی!\n🌍 | دسترسی به ۷ لوکیشن پرسرعت و پایدار\n🎬 | تجربه یوتیوب، اسپاتیفای و ساندکلود بدون تبلیغات مزاحم\n🖥 | دسترسی به تمام هوش مصنوعی ها بدون مشکل\n⏳ | ظرفیت تخفیف ویژه محدود است؛ فرصت رو از دست نده!\n🤖 | همین الان از ربات خرید کن:",
+		"📲 اپلیکشن رسمی سایت دربی بت\n🌐\n💰 امکان شارژ ریالی ، ووچر ، کریپتو در کمترین زمان ممکن 🔥",
+		"کسب سود روزانه ۱ تا ۲ میلیون با فوتبال💵\n⏳ فرصت محدوده؛ زود جوین شید، می‌خوام بردارمش 👇🔥\nمدت قرار گیری لینک تنها ۲۰ دقیقه",
 	}
 
 	// text-only path (the @mr_vpn_here shape)
