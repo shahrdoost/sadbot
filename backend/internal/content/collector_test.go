@@ -727,6 +727,13 @@ func TestRebrandCredit(t *testing.T) {
 		t.Errorf("mid-sentence text was rewritten: %q", got)
 	}
 
+	// a config post's own header («✅ اختصاصی کانال 🔱» = exclusive to this
+	// channel) is not a source credit and must survive untouched
+	config := "✅ اختصاصی کانال 🔱\n\nvless://uuid@host:22223?security=none#OurChannel\n\n@mr_vpn_here ✅ آپدیت‌های روز را دنبال کنید"
+	if got := rebrandCredit(config, "آقای وی‌پی‌ان"); got != config {
+		t.Errorf("config post was rewritten: %q", got)
+	}
+
 	// inline English credit: «BTC 4h analysis by eman from TOFAN TEAM»
 	out4 := rebrandCredit("BTC 4h analysis 💰 by eman from TOFAN TEAM 🌪", "آقای تریدر")
 	if !strings.Contains(out4, "BTC 4h analysis") {

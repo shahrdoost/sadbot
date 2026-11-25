@@ -73,8 +73,10 @@ SIGS = [
     ("signal-channel-join", lambda t: ("چنل" in t and "عضو" in t) or "سیگنال رایگان" in t or ("رایگان" in t and ("سیگنال" in t or "تحلیل" in t))),
 ]
 
-# standalone source-credit lines, e.g. «اختصاصی از تیم طوفان 🌪 TOFAN CHANNEL»
-ATTR_RE = re.compile(r"(?im)^[^\w\s]{0,4}\s*اختصاصی\s*(?:از\s*)?(?:تیم|کانال)[^\n]*$")
+# standalone source-credit lines, e.g. «اختصاصی از تیم طوفان 🌪 TOFAN CHANNEL».
+# «از» is required: config posts start with «✅ اختصاصی کانال 🔱» ("exclusive
+# to this channel"), which is not a credit and must never be rewritten.
+ATTR_RE = re.compile(r"(?im)^[^\w\s]{0,4}\s*اختصاصی\s+از\s*(?:تیم|کانال)[^\n]*$")
 # bare foreign channel/team line
 FOREIGN_RE = re.compile(r"(?m)^\s*[A-Z0-9][A-Z0-9 ._|/&-]{2,}\s+(?:CHANNEL|TEAM)\s*$")
 # inline English credit: «BTC 4h analysis by eman from TOFAN TEAM»

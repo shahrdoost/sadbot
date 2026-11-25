@@ -219,8 +219,10 @@ func stripSourceCredits(s string) string {
 // attributionLineRe matches a standalone source-credit line such as
 // «اختصاصی از تیم طوفان 🌪 TOFAN CHANNEL». The leading class allows an emoji
 // before the word; anchoring to the whole line keeps it from eating analysis
-// text that merely mentions «اختصاصی».
-var attributionLineRe = regexp.MustCompile(`(?im)^[^\p{L}\p{N}\n]{0,4}\s*اختصاصی\s*(?:از\s*)?(?:تیم|کانال)[^\n]*$`)
+// text that merely mentions «اختصاصی». «از» is required: a config post starts
+// with «✅ اختصاصی کانال 🔱» (meaning "exclusive to this channel"), which is
+// not a source credit and must stay untouched.
+var attributionLineRe = regexp.MustCompile(`(?im)^[^\p{L}\p{N}\n]{0,4}\s*اختصاصی\s+از\s*(?:تیم|کانال)[^\n]*$`)
 
 // foreignChannelLineRe matches a bare foreign channel/team name line
 // ("TOFAN CHANNEL", "CRYPTO TEAM") left behind after the handle was stripped.
