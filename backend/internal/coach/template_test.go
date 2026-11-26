@@ -917,6 +917,87 @@ func TestHistoryCommandShowsProgramsAndPlans(t *testing.T) {
 	}
 }
 
+func TestMainMenuShowsProfileAndSubscriptionStatus(t *testing.T) {
+	stub := &llmStub{reply: func(int, string) string { return "برنامهٔ تست" }}
+	eng, sender, users, bot := newFixture(t, stub)
+
+	onboard(t, eng, sender, bot, "ندارم")
+
+	// both screens are on the main keyboard, not only reachable via commands
+	if kbd := string(sender.last().KBD); !strings.Contains(kbd, labelProfile) || !strings.Contains(kbd, labelAccount) {
+		t.Fatalf("main keyboard missing profile/account:\n%s", kbd)
+	}
+
+	send(eng, sender, bot, labelProfile)
+	out := sender.last().Text
+	for _, want := range []string{"پروفایل من", "مرد", "۲۸ سال", "۱۷۵ سانتی‌متر", "عضله‌سازی", "بدنسازی / فیتنس", "سطح: متوسط"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("profile missing %q:\n%s", want, out)
+		}
+	}
+
+	send(eng, sender, bot, labelAccount)
+	out = sender.last().Text
+	for _, want := range []string{
+		"وضعیت اشتراک",
+		"برنامه‌های رایگان باقی‌مانده: ۱",
+		"اعتبار برنامهٔ خریداری‌شده: ۰",
+		"اصلاح‌های این برنامه: ۰ از ۱۰ (۱۰ باقی‌مانده)",
+		"اعتبار اصلاح خریداری‌شده: ۰",
+		"مجموع برنامه‌های ساخته‌شده: ۱",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("account missing %q:\n%s", want, out)
+		}
+	}
+
+	// purchased credits and extra revisions show up in the same screen
+	mutateData(t, users, func(d map[string]any) {
+		q, _ := d["quotas"].(map[string]any)
+		if q == nil {
+			q = map[string]any{}
+			d["quotas"] = q
+		}
+		q["plan_credits"] = 1
+		q["revision_credits"] = 5
+	})
+	send(eng, sender, bot, "/account")
+	out = sender.last().Text
+	for _, want := range []string{
+		"اعتبار برنامهٔ خریداری‌شده: ۱",
+		"اصلاح‌های این برنامه: ۰ از ۱۵ (۱۵ باقی‌مانده)",
+		"اعتبار اصلاح خریداری‌شده: ۵",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("account credits missing %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestProfileScreenBeforeOnboarding(t *testing.T) {
+	stub := &llmStub{}
+	eng, sender, _, bot := newFixture(t, stub)
+
+	// the start menu offers the subscription status; the profile screen says
+	// there is nothing saved yet instead of showing empty fields
+	send(eng, sender, bot, labelHome)
+	if kbd := string(sender.last().KBD); !strings.Contains(kbd, labelAccount) {
+		t.Fatalf("start keyboard missing account:\n%s", kbd)
+	}
+	send(eng, sender, bot, labelProfile)
+	if !strings.Contains(sender.last().Text, "هنوز اطلاعاتی ازت ثبت نشده") {
+		t.Fatalf("empty profile reply = %q", sender.last().Text)
+	}
+
+	send(eng, sender, bot, labelAccount)
+	if !strings.Contains(sender.last().Text, "برنامه‌های رایگان باقی‌مانده: ۲") {
+		t.Fatalf("account before onboarding = %q", sender.last().Text)
+	}
+	if !strings.Contains(sender.last().Text, "مجموع برنامه‌های ساخته‌شده: ۰") {
+		t.Fatalf("account before onboarding = %q", sender.last().Text)
+	}
+}
+
 func TestRevisionMediaIsSavedToHistoryAndApplied(t *testing.T) {
 	stub := &llmStub{reply: func(call int, body string) string {
 		if strings.Contains(body, "data:image/jpeg;base64") {

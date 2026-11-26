@@ -231,6 +231,14 @@ async def main():
     else:
         rec("plan-keyboard", {"ok": True, "texts": [str(main_labels)]})
 
+    # Profile and subscription status must be reachable straight from the menu.
+    has_both = "👤 پروفایل من" in main_labels and "💳 اشتراک من" in main_labels
+    rec("profile-account-buttons", {"ok": has_both, "texts": [str(main_labels)]})
+    r = await d.send("👤 پروفایل من", wait=20.0, want="پروفایل من")
+    rec("profile-screen", r, contains="جنسیت")
+    r = await d.send("💳 اشتراک من", wait=20.0, want="وضعیت اشتراک")
+    rec("account-screen", r, contains="برنامه‌های رایگان باقی‌مانده")
+
     # Every movement in the plan should come with its picture (media group).
     before_photos = await d.ids()
     r = await d.send("🖼 عکس حرکات", wait=30.0, want="تصاویر")

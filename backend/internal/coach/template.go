@@ -79,6 +79,8 @@ const (
 	labelHistory      = "📄 تاریخچه تمرین"
 	labelImages       = "🖼 عکس حرکات"
 	labelApplyHistory = "✅ اعمال روی برنامه"
+	labelProfile      = "👤 پروفایل من"
+	labelAccount      = "💳 اشتراک من"
 )
 
 var genderRows = [][]string{{"👨 مرد", "👩 زن"}}
@@ -151,16 +153,19 @@ var editRows = [][]string{
 var mainPlanRows = [][]string{
 	{labelMyPlan, labelEditPlan},
 	{labelNewPlan, labelImages},
+	{labelProfile, labelAccount},
 	{labelHelp},
 }
 
 var mainReadyRows = [][]string{
 	{labelBuildPlan, labelEditProfile},
+	{labelProfile, labelAccount},
 	{labelRestart, labelHelp},
 }
 
 var mainStartRows = [][]string{
 	{labelStartAnswers, labelHelp},
+	{labelAccount},
 }
 
 var revisionRows = [][]string{{labelBack}}
@@ -191,7 +196,7 @@ func (t *Template) DefaultTexts() []byte {
 	return []byte(`{
 		"coach.welcome": "سلام 👋\nمن «مربی هوشمند من» هستم و برات یک برنامهٔ تمرینی اختصاصی می‌سازم.\n\nقبل از ساخت برنامه چند سؤال کوتاه می‌پرسم: مشخصات بدنی، هدف، سطح فعالیت، تجهیزات، ورزش و سطح تجربه. بعد همه رو به مدل هوش مصنوعی می‌فرستم و برنامه‌ات رو آماده می‌کنم.\n\nراهنما: /help",
 		"coach.main": "🏠 منوی اصلی\n\nاز دکمه‌های پایین انتخاب کن:",
-		"coach.help": "ℹ️ راهنمای مربی هوشمند\n\n۱) با /start پرسش‌ها رو شروع کن یا ادامه بده.\n۲) قد، وزن، جنسیت، سن، هدف، سطح فعالیت، روزهای تمرین و تجهیزاتت رو بگو.\n۳) ورزش و سطحت رو انتخاب کن (برای هر سطح مثال آورده شده).\n۴) اگر سطحت متوسط یا پیشرفته باشه، می‌تونی عکس یا PDF برنامه‌های قبلی‌ات رو بفرستی تا تحلیل بشن و در تاریخچهٔ تمرین ذخیره بشن.\n۵) برنامهٔ تمرینی اختصاصی‌ات ساخته می‌شه.\n\n✏️ اصلاح برنامه: بعد از ساخت برنامه، کافیه بنویسی چه چیزی باید عوض بشه؛ مثلاً «فشار خون دارم»، «زانو درد دارم» یا «فقط ۳ روز می‌تونم». عکس/PDF برنامهٔ قبلی رو هم می‌تونی همین‌جا بفرستی.\n📄 تاریخچه تمرین: با /history یا دکمهٔ «📄 تاریخچه تمرین» ببین چه برنامه‌هایی داری و چه فایل‌هایی تحلیل شده.\n\n🎁 ۲ برنامهٔ اول رایگانه؛ بعد از آن هر برنامه ۲۵۰٬۰۰۰ تومان. هر برنامه ۱۰ اصلاح رایگان داره و بعد از آن می‌تونی بستهٔ ۱۰ اصلاح رو ۱۵۰٬۰۰۰ تومان بخری.\n\nدستورها: /start شروع، /plan برنامهٔ من، /revise اصلاح، /new برنامهٔ جدید، /history تاریخچه، /menu منو\n\n⚠️ این برنامه جایگزین نظر پزشک نیست؛ اگر بیماری یا آسیب جدی داری، قبل از شروع با پزشک هماهنگ کن.",
+		"coach.help": "ℹ️ راهنمای مربی هوشمند\n\n۱) با /start پرسش‌ها رو شروع کن یا ادامه بده.\n۲) قد، وزن، جنسیت، سن، هدف، سطح فعالیت، روزهای تمرین و تجهیزاتت رو بگو.\n۳) ورزش و سطحت رو انتخاب کن (برای هر سطح مثال آورده شده).\n۴) اگر سطحت متوسط یا پیشرفته باشه، می‌تونی عکس یا PDF برنامه‌های قبلی‌ات رو بفرستی تا تحلیل بشن و در تاریخچهٔ تمرین ذخیره بشن.\n۵) برنامهٔ تمرینی اختصاصی‌ات ساخته می‌شه.\n\n✏️ اصلاح برنامه: بعد از ساخت برنامه، کافیه بنویسی چه چیزی باید عوض بشه؛ مثلاً «فشار خون دارم»، «زانو درد دارم» یا «فقط ۳ روز می‌تونم». عکس/PDF برنامهٔ قبلی رو هم می‌تونی همین‌جا بفرستی.\n📄 تاریخچه تمرین: با /history یا دکمهٔ «📄 تاریخچه تمرین» ببین چه برنامه‌هایی داری و چه فایل‌هایی تحلیل شده.\n👤 پروفایل من: با /profile اطلاعاتی رو که ثبت کردی ببین.\n💳 اشتراک من: با /account سهمیهٔ رایگان، اعتبار خریداری‌شده و اصلاح‌های باقی‌مانده رو ببین.\n\n🎁 ۲ برنامهٔ اول رایگانه؛ بعد از آن هر برنامه ۲۵۰٬۰۰۰ تومان. هر برنامه ۱۰ اصلاح رایگان داره و بعد از آن می‌تونی بستهٔ ۱۰ اصلاح رو ۱۵۰٬۰۰۰ تومان بخری.\n\nدستورها: /start شروع، /plan برنامهٔ من، /revise اصلاح، /new برنامهٔ جدید، /history تاریخچه، /profile پروفایل، /account اشتراک، /menu منو\n\n⚠️ این برنامه جایگزین نظر پزشک نیست؛ اگر بیماری یا آسیب جدی داری، قبل از شروع با پزشک هماهنگ کن.",
 		"coach.ask.gender": "۱ از ۱۱ — جنسیتت چیه؟",
 		"coach.ask.age": "۲ از ۱۱ — چند سالته؟\n\nمثال: ۲۸\n(عدد بین ۱۰ تا ۱۰۰)",
 		"coach.ask.height": "۳ از ۱۱ — قدت چند سانتی‌متره؟\n\nمثال: ۱۷۵\n(عدد بین ۱۰۰ تا ۲۵۰)",
@@ -218,6 +223,10 @@ func (t *Template) DefaultTexts() []byte {
 		"coach.plan.title": "🏋️ برنامهٔ تمرینی «{sport}»",
 		"coach.plan.ready": "✅ برنامه‌ات آماده شد.\n\nاگر چیزی باید عوض بشه، همین‌جا بنویس؛ مثلاً «فشار خون دارم» یا «زانو درد دارم».",
 		"coach.edit.menu": "کدوم بخش رو می‌خوای اصلاح کنی؟",
+		"coach.profile": "👤 پروفایل من\n\n👤 جنسیت: {gender}\n🎂 سن: {age} سال\n📏 قد: {height} سانتی‌متر\n⚖️ وزن: {weight} کیلوگرم\n🎯 هدف: {goal}\n🚶 سطح فعالیت: {activity}\n📅 روزهای تمرین: {days} روز در هفته\n🏋️ تجهیزات: {equipment}\n🏅 ورزش: {sport}\n📊 سطح: {level}\n🩺 سلامت: {health}\n\nاگر چیزی عوض شده، «✏️ اصلاح اطلاعات» رو بزن.",
+		"coach.profile.empty": "👤 هنوز اطلاعاتی ازت ثبت نشده.\n\nاز دکمه‌های پایین شروع کن یا /start رو بفرست.",
+		"coach.account": "💳 وضعیت اشتراک تو\n\n🎁 برنامه‌های رایگان باقی‌مانده: {free}\n💳 اعتبار برنامهٔ خریداری‌شده: {credits}\n✏️ اصلاح‌های این برنامه: {used} از {limit} ({left} باقی‌مانده)\n➕ اعتبار اصلاح خریداری‌شده: {extra}\n📋 مجموع برنامه‌های ساخته‌شده: {plans}\n\nبرای برنامهٔ جدید «🔄 برنامه جدید» و برای تغییر برنامه «✏️ اصلاح برنامه» رو بزن.",
+		"coach.account.noplan": "💳 وضعیت اشتراک تو\n\n🎁 برنامه‌های رایگان باقی‌مانده: {free}\n💳 اعتبار برنامهٔ خریداری‌شده: {credits}\n📋 مجموع برنامه‌های ساخته‌شده: {plans}\n\nبرای ساخت برنامه، از دکمه‌های پایین شروع کن.",
 		"coach.no.plan": "هنوز برنامه‌ای نساختی. اول اطلاعاتت رو کامل کن تا برنامه بسازم.",
 		"coach.unknown": "متوجه نشدم 🤔\n\nاز دکمه‌های پایین استفاده کن یا /help رو بزن.",
 		"coach.invalid.choice": "گزینه رو از دکمه‌های پایین انتخاب کن.",
@@ -324,6 +333,10 @@ var (
 	defaultPlanTitle      = textDefaults["coach.plan.title"]
 	defaultPlanReady      = textDefaults["coach.plan.ready"]
 	defaultEditMenu       = textDefaults["coach.edit.menu"]
+	defaultProfile        = textDefaults["coach.profile"]
+	defaultProfileEmpty   = textDefaults["coach.profile.empty"]
+	defaultAccount        = textDefaults["coach.account"]
+	defaultAccountNoPlan  = textDefaults["coach.account.noplan"]
 	defaultNoPlan         = textDefaults["coach.no.plan"]
 	defaultUnknown        = textDefaults["coach.unknown"]
 	defaultInvalidChoice  = textDefaults["coach.invalid.choice"]
@@ -345,6 +358,8 @@ func (t *Template) BotCommands() []telegram.BotCommand {
 		{Command: "revise", Description: "اصلاح برنامه"},
 		{Command: "new", Description: "ساخت برنامهٔ جدید"},
 		{Command: "history", Description: "تاریخچهٔ تمرین"},
+		{Command: "profile", Description: "پروفایل من"},
+		{Command: "account", Description: "وضعیت اشتراک و سهمیه"},
 		{Command: "menu", Description: "منوی اصلی"},
 		{Command: "help", Description: "راهنما"},
 	}
@@ -634,6 +649,14 @@ func revisionsUsed(bc *engine.BotContext) int {
 	return quotaInt(bc, "revisions_used")
 }
 
+func revisionsLeft(bc *engine.BotContext) int {
+	left := revisionLimit(bc) - revisionsUsed(bc)
+	if left < 0 {
+		return 0
+	}
+	return left
+}
+
 func programsAsked(bc *engine.BotContext) bool {
 	b, _ := stateData(bc)["programs_asked"].(bool)
 	return b
@@ -914,6 +937,12 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 			return true
 		case "/history":
 			t.showHistory(bc)
+			return true
+		case "/profile":
+			t.showProfile(bc)
+			return true
+		case "/account":
+			t.showAccount(bc)
 			return true
 		case "/menu":
 			t.showMain(bc)
@@ -1733,6 +1762,10 @@ func (t *Template) handleMain(bc *engine.BotContext, text string) {
 		bc.Reply(ttext(bc, "coach.help", defaultHelp))
 	case labelImages:
 		t.showExerciseImages(bc)
+	case labelProfile:
+		t.showProfile(bc)
+	case labelAccount:
+		t.showAccount(bc)
 	default:
 		// Free text after a plan is treated as a revision request, which is
 		// exactly how users ask for «فشار خون دارم» adjustments.
@@ -1788,6 +1821,49 @@ func (t *Template) showHistory(bc *engine.BotContext) {
 		bc.Reply(chunk)
 	}
 	bc.ReplyKBD(ttext(bc, "coach.main", defaultMain), mainRows(bc))
+}
+
+// showProfile prints the saved profile so the user can check what the coach
+// knows about them without starting an edit.
+func (t *Template) showProfile(bc *engine.BotContext) {
+	setStep(bc, stepMain)
+	p := profileOf(bc)
+	if !profileComplete(p) {
+		bc.ReplyKBD(ttext(bc, "coach.profile.empty", defaultProfileEmpty), mainRows(bc))
+		return
+	}
+	msg := fill(ttext(bc, "coach.profile", defaultProfile),
+		"gender", pStr(p, "gender"),
+		"age", faDigits(pInt(p, "age")),
+		"height", faDigits(pInt(p, "height")),
+		"weight", faDigitsStr(pWeight(p)),
+		"goal", pStr(p, "goal"),
+		"activity", pStr(p, "activity"),
+		"days", faDigits(pInt(p, "days")),
+		"equipment", pStr(p, "equipment"),
+		"sport", pStr(p, "sport"),
+		"level", pStr(p, "level"),
+		"health", pStr(p, "health"))
+	bc.ReplyKBD(msg, [][]string{{labelEditProfile}, {labelAccount, labelHome}})
+}
+
+// showAccount prints the subscription status: free plans left, purchased plan
+// credits and the revision allowance of the current plan.
+func (t *Template) showAccount(bc *engine.BotContext) {
+	setStep(bc, stepMain)
+	key, def := "coach.account", defaultAccount
+	if plan, _ := stateData(bc)["plan"].(string); strings.TrimSpace(plan) == "" {
+		key, def = "coach.account.noplan", defaultAccountNoPlan
+	}
+	msg := fill(ttext(bc, key, def),
+		"free", faDigits(freePlansLeft(bc)),
+		"credits", faDigits(quotaInt(bc, "plan_credits")),
+		"used", faDigits(revisionsUsed(bc)),
+		"limit", faDigits(revisionLimit(bc)),
+		"left", faDigits(revisionsLeft(bc)),
+		"extra", faDigits(quotaInt(bc, "revision_credits")),
+		"plans", faDigits(quotaInt(bc, "total_plans")))
+	bc.ReplyKBD(msg, mainRows(bc))
 }
 
 // showExerciseImages sends one photo per movement, each with its own caption.
