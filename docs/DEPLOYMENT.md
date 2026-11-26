@@ -175,6 +175,7 @@ cat deploy/e2e/explore_bots.py | /tmp/sb-ssh root@212.87.199.140 \
 | سهمیهٔ یک کاربر مربی | `docker exec -i sadbot-db psql -U sadbot -d sadbot -At -c "SELECT state->'data'->'quotas' FROM bot_end_users WHERE bot_id='8d0af4c2-ab81-4a3a-946d-bce3df2ceb33' AND id=<userID>"` |
 | پنل کاربران مربی | در پنل: بات coach → تب «👥 کاربران» (جدول + کشوی جزئیات + دکمه‌های `+۱ برنامه` / `+۱۰ اصلاح`). APIها: `GET /api/v1/bots/{id}/coach/users` و `GET /api/v1/bots/{id}/coach/users/{userID}` |
 | تغییر قیمت/سقف مربی | تب «🎛 تنظیمات عددی» بات: `coach_free_plans`، `coach_plan_price`، `coach_max_revisions`، `coach_revision_pack_price`، `coach_revision_pack_size` |
+| E2E مربی بعد از دو اجرا به دیوار پرداخت می‌خورد | هر اجرای E2E یک برنامهٔ رایگان مصرف می‌کند. برای کاربر تست یکی از این دو: از پنل «+۱ برنامه» بدهید، یا `UPDATE bot_end_users SET state = jsonb_set(state, '{data,quotas,free_plans_used}', '0'::jsonb) WHERE bot_id='8d0af4c2-ab81-4a3a-946d-bce3df2ceb33' AND telegram_id=906919989;` |
 | لاگ حذف تبلیغ توسط گیت محتوا | `docker logs sadbot-backend \| grep 'promo/ad dropped'` — با `hit "…"` نشانهٔ برخوردکرده را می‌گوید |
 | حذف پست‌های تبلیغی از کانال | اول dry-run (پیش‌فرض): `cat deploy/ops/scrub_promo_posts.py \| /tmp/sb-ssh root@… "docker exec -i -e PYTHONPATH=/app -e SCRUB_LIMIT=2000 sadbot-tgsidecar python3 -"`؛ بعد از دیدن idها همان را با `-e APPLY=1` اجرا کنید |
 | دیدن متن چند پیام کانال (قبل از حذف) | `PREVIEW_CHANNEL=@mr_trader_here PREVIEW_IDS=3179,3948` یا `PREVIEW_GREP='طوفان\|TOFAN'` با `deploy/ops/preview_messages.py` |
