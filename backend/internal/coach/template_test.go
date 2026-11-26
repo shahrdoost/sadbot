@@ -917,3 +917,47 @@ func TestQuotaRefundedWhenLLMFails(t *testing.T) {
 		t.Fatalf("free_plans_used = %d, want 0 after refund", got)
 	}
 }
+
+func TestRevisionMediaThenTextWaitsForApply(t *testing.T) {
+	stub := &llmStub{reply: func(_ int, body string) string {
+		if strings.Contains(body, "data:image/jpeg;base64") {
+			return "برنامهٔ قبلی: پرس سینه ۳×۸"
+		}
+		return "برنامهٔ به‌روزشده"
+	}}
+	eng, sender, users, bot := newFixture(t, stub)
+
+	onboard(t, eng, sender, bot, "ندارم")
+	send(eng, sender, bot, labelEditPlan)
+	sendUpdate(eng, sender, bot, photoUpdate())
+
+	// A description of the uploaded files must not burn a revision by itself.
+	send(eng, sender, bot, "ببین اینا آخرین برنامه‌های تمرینی بود که گرفته بودم")
+	if got := stub.callCount(); got != 2 {
+		t.Fatalf("llm calls = %d, want 2 (analysis only, no revision yet)", got)
+	}
+	if !strings.Contains(sender.last().Text, "ثبت شد") {
+		t.Fatalf("note ack = %q", sender.last().Text)
+	}
+	if got := quotaOf(t, users, "revisions_used"); got != 0 {
+		t.Fatalf("revisions_used = %d, want 0 before apply", got)
+	}
+	if note := revisionNote(&engine.BotContext{State: map[string]any{"data": stateDataOf(t, users)}}); !strings.Contains(note, "آخرین برنامه") {
+		t.Fatalf("note not stored: %q", note)
+	}
+
+	// Pressing apply uses that note as the revision request.
+	send(eng, sender, bot, labelApplyHistory)
+	if got := stub.callCount(); got != 3 {
+		t.Fatalf("llm calls = %d, want 3 after apply", got)
+	}
+	body := stub.body(2)
+	for _, want := range []string{"پرس سینه ۳×۸", "آخرین برنامه‌های تمرینی"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("revision prompt missing %q:\n%s", want, body)
+		}
+	}
+	if got := quotaOf(t, users, "revisions_used"); got != 1 {
+		t.Fatalf("revisions_used = %d, want 1 after apply", got)
+	}
+}

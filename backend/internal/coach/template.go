@@ -208,7 +208,7 @@ func (t *Template) DefaultTexts() []byte {
 		"coach.programs.wrongstep": "📎 الان فایل لازم نیست. اگر می‌خوای برنامهٔ قبلی‌ات تحلیل بشه، با /new اطلاعاتت رو از نو کامل کن. فعلاً از منوی پایین ادامه بده.",
 		"coach.ask.level": "۱۰ از ۱۱ — سطحت توی «{sport}» چیه؟\n\n🟢 مبتدی — تازه شروع کردی یا کمتر از ۳ ماه سابقه داری.\nمثال: هفته‌ای ۱ تا ۲ جلسه، حرکات پایه و استراحت بیشتر.\n\n🟡 متوسط — ۳ ماه تا ۲ سال سابقه داری و حرکات پایه رو بلدی.\nمثال: هفته‌ای ۳ تا ۴ جلسه با وزنه یا مسافت متوسط.\n\n🔴 پیشرفته — بیش از ۲ سال تمرین منظم و هدف عملکردی داری.\nمثال: هفته‌ای ۴ تا ۶ جلسه با شدت و حجم بالا.\n\nسطحت رو انتخاب کن:",
 		"coach.ask.health": "۱۱ از ۱۱ — وضعیت سلامتیت چطوره؟\n\nاگر بیماری، آسیب یا محدودیتی داری بنویس؛ مثلاً:\n• «فشار خون دارم»\n• «زانوی راستم آسیب دیده»\n• «دیسک کمر دارم»\n\nاگر هیچ موردی نداری، دکمهٔ «✅ هیچ موردی ندارم» رو بزن:",		"coach.summary": "📋 خلاصهٔ اطلاعات تو:\n\n👤 جنسیت: {gender}\n🎂 سن: {age} سال\n📏 قد: {height} سانتی‌متر\n⚖️ وزن: {weight} کیلوگرم\n🎯 هدف: {goal}\n🚶 سطح فعالیت: {activity}\n📅 روزهای تمرین: {days} روز در هفته\n🏋️ تجهیزات: {equipment}\n🏅 ورزش: {sport}\n📊 سطح: {level}\n📄 سابقهٔ برنامه: {prev}\n🩺 سلامت: {health}\n\nهمه‌چیز درسته؟",
-		"coach.ask.revision": "✏️ چه چیزی رو در برنامه تغییر بدم؟\n\nمی‌تونی مستقیم بنویسی؛ مثلاً:\n• «فشار خون دارم، حرکات سنگین رو کم کن»\n• «زانو درد دارم»\n• «فقط ۳ روز می‌تونم تمرین کنم»\n• «برنامه رو کوتاه‌تر و ساده‌تر کن»\n\n📎 اگر عکس یا PDF برنامه‌های قبلی‌ات رو داری، همین‌جا بفرست تا تحلیل بشه و به تاریخچهٔ تمرین اضافه بشه؛ بعد «{apply}» رو بزن.",
+		"coach.ask.revision": "✏️ چه چیزی رو در برنامه تغییر بدم؟\n\nمی‌تونی مستقیم بنویسی؛ مثلاً:\n• «فشار خون دارم، حرکات سنگین رو کم کن»\n• «زانو درد دارم»\n• «فقط ۳ روز می‌تونم تمرین کنم»\n• «برنامه رو کوتاه‌تر و ساده‌تر کن»\n\n📎 اگر عکس یا PDF برنامه‌های قبلی‌ات رو داری، همین‌جا بفرست تا تحلیل بشه و به تاریخچهٔ تمرین اضافه بشه. بعد از فرستادن فایل‌ها، توضیحت رو بنویس و «{apply}» رو بزن.",
 		"coach.generating": "⏳ دارم برنامهٔ اختصاصی «{sport}» رو با اطلاعات تو می‌سازم...\n\nممکنه تا ۳۰ ثانیه طول بکشه. لطفاً صبر کن.",
 		"coach.llm.disabled": "⚠️ سرویس هوش مصنوعی الان تنظیم نشده و نمی‌تونم برنامه بسازم.\n\nبه مدیر بات اطلاع بده و بعد دوباره تلاش کن.",
 		"coach.llm.error": "⚠️ ساخت برنامه ناموفق بود (خطای موقت سرویس هوش مصنوعی).\n\nدوباره تلاش کن؛ اگر تکرار شد کمی بعد سر بزن.",
@@ -236,7 +236,8 @@ func (t *Template) DefaultTexts() []byte {
 		"coach.pay.unavailable": "⚠️ سرویس پرداخت الان در دسترس نیست. کمی بعد دوباره تلاش کن.",
 		"coach.pay.not_verified": "⏳ پرداختت هنوز تایید نشده. اگر پرداخت کردی، یک دقیقه بعد دوباره «✅ بررسی پرداخت» رو بزن.",
 		"coach.pay.verified": "✅ پرداخت تایید شد.\n\nاگر برنامه خریدی «📝 ساخت برنامه» رو بزن؛ اگر بستهٔ اصلاح خریدی «✏️ اصلاح برنامه» رو بزن.",
-		"coach.file.rev.saved": "✅ فایل {n} تحلیل و به تاریخچهٔ تمرین اضافه شد.\n\nاگر می‌خوای برنامه بر اساسش به‌روز بشه، «{apply}» رو بزن یا توضیح بده چه چیزی عوض بشه.",
+		"coach.file.rev.saved": "✅ فایل {n} تحلیل و به تاریخچهٔ تمرین اضافه شد.\n\nاگر توضیحی داری بنویس، بعد «{apply}» رو بزن؛ اگر نه، همین حالا «{apply}» رو بزن.",
+		"coach.revision.note_saved": "✅ توضیحت ثبت شد.\n\nحالا «{apply}» رو بزن تا برنامه بر اساس فایل‌های جدید و همین توضیح به‌روز بشه.",
 		"coach.file.main.saved": "✅ فایل {n} تحلیل و به تاریخچهٔ تمرین اضافه شد.\n\nبرای اعمال روی برنامه، «✏️ اصلاح برنامه» رو بزن.",
 		"coach.disabled": "این بات فعلاً غیرفعاله."
 	}`)
@@ -309,6 +310,7 @@ var (
 	defaultPayVerified    = textDefaults["coach.pay.verified"]
 	defaultFileRevSaved   = textDefaults["coach.file.rev.saved"]
 	defaultFileMainSaved  = textDefaults["coach.file.main.saved"]
+	defaultRevisionNote   = textDefaults["coach.revision.note_saved"]
 	defaultGenerating     = textDefaults["coach.generating"]
 	defaultLLMDisabled    = textDefaults["coach.llm.disabled"]
 	defaultLLMError       = textDefaults["coach.llm.error"]
@@ -968,8 +970,23 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 		t.handleMain(bc, text)
 
 	case stepRevision:
+		// After a media upload the typed text is kept as the revision note
+		// and waits for «✅ اعمال روی برنامه», so a description of the files
+		// does not accidentally burn a revision. Without media, typing is
+		// still the normal immediate revision request.
 		if text == labelApplyHistory {
-			t.generate(bc, "برنامه را بر اساس سابقهٔ تمرینی جدیدی که فرستادم به‌روز کن.", true)
+			note := revisionNote(bc)
+			if note == "" {
+				note = "برنامه را بر اساس سابقهٔ تمرینی جدیدی که فرستادم به‌روز کن."
+			}
+			t.generate(bc, note, true)
+			return true
+		}
+		if revisionMediaSeen(bc) {
+			stateData(bc)["revision_note"] = strings.TrimSpace(text)
+			bc.SaveState()
+			msg := fill(ttext(bc, "coach.revision.note_saved", defaultRevisionNote), "apply", labelApplyHistory)
+			bc.ReplyKBD(msg, revisionRowsFor(bc))
 			return true
 		}
 		t.generate(bc, text, true)
@@ -998,7 +1015,7 @@ func (t *Template) resetOnboarding(bc *engine.BotContext) {
 	data := stateData(bc)
 	// Keep training history (previous_programs, plan_history) and paid quotas
 	// across a new plan; only the conversation progress resets.
-	for _, key := range []string{"profile", "plan", "revision", "pending", "editing", "programs_asked"} {
+	for _, key := range []string{"profile", "plan", "revision", "pending", "editing", "programs_asked", "revision_note", "revision_media"} {
 		delete(data, key)
 	}
 	data["step"] = stepGender
@@ -1317,6 +1334,8 @@ func (t *Template) HandleMedia(bc *engine.BotContext, msg *telegram.Message) boo
 			"count", faDigits(len(prevPrograms(bc))),
 			"done", labelProgramsDone), programsRows)
 	case stepRevision:
+		stateData(bc)["revision_media"] = true
+		bc.SaveState()
 		bc.ReplyKBD(fill(ttext(bc, "coach.file.rev.saved", defaultFileRevSaved),
 			"n", name, "apply", labelApplyHistory), revisionRowsFor(bc))
 	default:
@@ -1706,6 +1725,7 @@ func (t *Template) askRevision(bc *engine.BotContext) {
 		bc.ReplyKBD(ttext(bc, "coach.no.plan", defaultNoPlan), mainRows(bc))
 		return
 	}
+	clearRevisionDraft(bc)
 	setStep(bc, stepRevision)
 	msg := fill(ttext(bc, "coach.ask.revision", defaultAskRevision), "apply", labelApplyHistory)
 	bc.ReplyKBD(msg, revisionRowsFor(bc))
@@ -1720,6 +1740,25 @@ func revisionRowsFor(bc *engine.BotContext) [][]string {
 	}
 	rows = append(rows, []string{labelHistory}, []string{labelBack})
 	return rows
+}
+
+// revisionMediaSeen reports whether the user uploaded a file in this revision
+// session. Typed text then waits for the apply button instead of generating.
+func revisionMediaSeen(bc *engine.BotContext) bool {
+	b, _ := stateData(bc)["revision_media"].(bool)
+	return b
+}
+
+func revisionNote(bc *engine.BotContext) string {
+	s, _ := stateData(bc)["revision_note"].(string)
+	return strings.TrimSpace(s)
+}
+
+func clearRevisionDraft(bc *engine.BotContext) {
+	data := stateData(bc)
+	delete(data, "revision_note")
+	delete(data, "revision_media")
+	bc.SaveState()
 }
 
 func (t *Template) retry(bc *engine.BotContext) {
@@ -1835,6 +1874,8 @@ func (t *Template) generate(bc *engine.BotContext, revision string, isRevision b
 		data["pending"] = "generate"
 		delete(data, "revision")
 	}
+	delete(data, "revision_note")
+	delete(data, "revision_media")
 	bc.SaveState()
 
 	client := coachLLM(bc)
