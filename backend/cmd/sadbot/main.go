@@ -260,6 +260,8 @@ func main() {
 	paySvc := payment.NewService(paymentRepo, gameCreditor, gateway, notifier, cfg.PaymentCallbackURL)
 	opsChannel := payment.NewOpsChannel(cfg.OpsBotToken, cfg.OpsChannelID, &botNamer{repo: botRepo})
 	paySvc.SetOpsChannel(opsChannel, &userLookup{repo: userRepo, dating: datingRepo})
+	// coach plan/revision purchases credit the user's state.data.quotas.
+	paySvc.SetCoachCreditor(userRepo)
 	go payment.NewSweeper(paySvc).Run(ctx)
 	eng.SetData("payments", paySvc)
 	eng.SetData("paymentRepo", paymentRepo)
@@ -464,6 +466,7 @@ func main() {
 	})
 	contentSvc := service.NewContentService(botSvc, tgAccountSvc, contentRepo)
 	contentH := handlers.NewContentHandler(contentSvc)
+	coachH := handlers.NewCoachHandler(userRepo, eventRepo, paymentRepo, configRepo)
 
 	router := api.NewRouter(api.Deps{
 		Auth: authSvc, Admins: adminSvc,
@@ -475,6 +478,7 @@ func main() {
 		PanelH:      panelH,
 		AdminOpsH:   adminOpsH,
 		ContentH:    contentH,
+		CoachH:      coachH,
 	})
 
 	// boot existing running bots

@@ -215,6 +215,12 @@ async def main():
     r = await d.send("فشار خون دارم، حرکات سنگین رو کم کن", wait=120.0, want="برنامهٔ تمرینی")
     rec("revise-plan", r, contains="برنامهٔ تمرینی")
 
+    # The uploaded old program and both generated plans must be visible.
+    r = await d.send("/history", wait=25.0)
+    rec("history", r, contains="تاریخچهٔ تمرین")
+    r = await d.send("📄 تاریخچه تمرین", wait=25.0)
+    rec("history-button", r, contains="برنامه‌های قبلی")
+
     fails = [x for x in RESULTS if x[1] != "PASS"]
     print(f"\nCOACH_E2E: {'PASS' if not fails else 'FAIL'} "
           f"({len(RESULTS) - len(fails)}/{len(RESULTS)})", flush=True)

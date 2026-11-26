@@ -673,3 +673,244 @@ func TestSplitMessagePreservesPersianText(t *testing.T) {
 		}
 	}
 }
+
+// mutateData rewrites the stored state.data through fn, emulating a payment
+// callback or panel grant that credits quotas outside the conversation.
+func mutateData(t *testing.T, users *memUsers, fn func(data map[string]any)) {
+	t.Helper()
+	var state map[string]any
+	if err := json.Unmarshal(users.states[700], &state); err != nil {
+		t.Fatalf("state: %v", err)
+	}
+	data, _ := state["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+		state["data"] = data
+	}
+	fn(data)
+	raw, err := json.Marshal(state)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	users.states[700] = raw
+}
+
+func quotaOf(t *testing.T, users *memUsers, key string) int {
+	t.Helper()
+	q, _ := stateDataOf(t, users)["quotas"].(map[string]any)
+	switch v := q[key].(type) {
+	case float64:
+		return int(v)
+	case int:
+		return v
+	}
+	return 0
+}
+
+func TestTwoFreePlansThenPaywall(t *testing.T) {
+	stub := &llmStub{reply: func(int, string) string { return "برنامهٔ تست" }}
+	eng, sender, users, bot := newFixture(t, stub)
+
+	onboard(t, eng, sender, bot, "ندارم")
+	if got := quotaOf(t, users, "free_plans_used"); got != 1 {
+		t.Fatalf("free_plans_used = %d, want 1 after onboarding", got)
+	}
+
+	// second free plan
+	send(eng, sender, bot, labelNewPlan)
+	if got := quotaOf(t, users, "free_plans_used"); got != 2 {
+		t.Fatalf("free_plans_used = %d, want 2", got)
+	}
+	if got := stub.callCount(); got != 2 {
+		t.Fatalf("llm calls = %d, want 2", got)
+	}
+
+	// third plan is paid: the model must not be called again
+	send(eng, sender, bot, labelNewPlan)
+	if got := stub.callCount(); got != 2 {
+		t.Fatalf("llm calls = %d, want 2 (paywall must block)", got)
+	}
+	if got := quotaOf(t, users, "free_plans_used"); got != 2 {
+		t.Fatalf("free_plans_used = %d (must not be consumed at the gate)", got)
+	}
+	if !strings.Contains(sender.allText(), "در دسترس نیست") {
+		t.Fatalf("expected paywall/unavailable message:\n%s", sender.allText())
+	}
+
+	// a purchased plan credit lets one more plan through, then blocks again
+	mutateData(t, users, func(d map[string]any) {
+		q, _ := d["quotas"].(map[string]any)
+		if q == nil {
+			q = map[string]any{}
+			d["quotas"] = q
+		}
+		q["plan_credits"] = 1
+	})
+	send(eng, sender, bot, labelNewPlan)
+	if got := stub.callCount(); got != 3 {
+		t.Fatalf("llm calls = %d, want 3 after plan credit", got)
+	}
+	if got := quotaOf(t, users, "plan_credits"); got != 0 {
+		t.Fatalf("plan_credits = %d, want 0 (consumed)", got)
+	}
+	if got := quotaOf(t, users, "total_plans"); got != 3 {
+		t.Fatalf("total_plans = %d, want 3", got)
+	}
+}
+
+func TestRevisionCapBlocksThenPackUnlocks(t *testing.T) {
+	stub := &llmStub{reply: func(int, string) string { return "برنامهٔ تست" }}
+	eng, sender, users, bot := newFixture(t, stub)
+
+	onboard(t, eng, sender, bot, "ندارم")
+	if got := stub.callCount(); got != 1 {
+		t.Fatalf("llm calls = %d, want 1", got)
+	}
+
+	for i := 0; i < 10; i++ {
+		send(eng, sender, bot, fmt.Sprintf("اصلاح شمارهٔ %d", i+1))
+	}
+	if got := stub.callCount(); got != 11 {
+		t.Fatalf("llm calls = %d, want 11 (10 revisions)", got)
+	}
+	if got := quotaOf(t, users, "revisions_used"); got != 10 {
+		t.Fatalf("revisions_used = %d, want 10", got)
+	}
+	if got := quotaOf(t, users, "total_revisions"); got != 10 {
+		t.Fatalf("total_revisions = %d, want 10", got)
+	}
+
+	// 11th revision is refused and no model call is made
+	send(eng, sender, bot, "اصلاح اضافه")
+	if got := stub.callCount(); got != 11 {
+		t.Fatalf("llm calls = %d, want 11 (cap must block)", got)
+	}
+	if got := quotaOf(t, users, "revisions_used"); got != 10 {
+		t.Fatalf("revisions_used = %d, want 10", got)
+	}
+
+	// a purchased revision pack (10 more) unlocks the next revision
+	mutateData(t, users, func(d map[string]any) {
+		q, _ := d["quotas"].(map[string]any)
+		if q == nil {
+			q = map[string]any{}
+			d["quotas"] = q
+		}
+		q["revision_credits"] = 10
+	})
+	send(eng, sender, bot, "اصلاح بعد از خرید بسته")
+	if got := stub.callCount(); got != 12 {
+		t.Fatalf("llm calls = %d, want 12 after pack", got)
+	}
+	if got := quotaOf(t, users, "revisions_used"); got != 11 {
+		t.Fatalf("revisions_used = %d, want 11", got)
+	}
+	if got := quotaOf(t, users, "revision_credits"); got != 10 {
+		t.Fatalf("revision_credits = %d, want 10 (persistent)", got)
+	}
+}
+
+func TestNewPlanResetsRevisionBudget(t *testing.T) {
+	stub := &llmStub{reply: func(int, string) string { return "برنامهٔ تست" }}
+	eng, sender, users, bot := newFixture(t, stub)
+
+	onboard(t, eng, sender, bot, "ندارم")
+	for i := 0; i < 3; i++ {
+		send(eng, sender, bot, "اصلاح")
+	}
+	if got := quotaOf(t, users, "revisions_used"); got != 3 {
+		t.Fatalf("revisions_used = %d, want 3", got)
+	}
+	send(eng, sender, bot, labelNewPlan)
+	if got := quotaOf(t, users, "revisions_used"); got != 0 {
+		t.Fatalf("revisions_used = %d, want 0 after a new plan", got)
+	}
+}
+
+func TestHistoryCommandShowsProgramsAndPlans(t *testing.T) {
+	stub := &llmStub{reply: func(_ int, body string) string {
+		if strings.Contains(body, "data:image/jpeg;base64") {
+			return "برنامهٔ قبلی: اسکات ۳×۱۰"
+		}
+		return "برنامهٔ جدید: اسکات ۴×۸"
+	}}
+	eng, sender, users, bot := newFixture(t, stub)
+
+	answerUntilLevel(t, eng, sender, bot, "🟡 متوسط")
+	sendUpdate(eng, sender, bot, photoUpdate())
+	send(eng, sender, bot, labelProgramsDone)
+	send(eng, sender, bot, "ندارم")
+	send(eng, sender, bot, labelConfirm)
+
+	send(eng, sender, bot, "/history")
+
+	out := sender.allText()
+	for _, want := range []string{"تاریخچهٔ تمرین", "برنامه‌های قبلی", "برنامه‌های ساخته‌شده", "اسکات ۳×۱۰", "برنامهٔ جدید"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("history missing %q:\n%s", want, out)
+		}
+	}
+	if got := len(planEntries(&engine.BotContext{State: map[string]any{"data": stateDataOf(t, users)}})); got != 1 {
+		t.Fatalf("plan_history = %d, want 1", got)
+	}
+}
+
+func TestRevisionMediaIsSavedToHistoryAndApplied(t *testing.T) {
+	stub := &llmStub{reply: func(call int, body string) string {
+		if strings.Contains(body, "data:image/jpeg;base64") {
+			return "برنامهٔ قبلی: ددلیفت ۳×۵"
+		}
+		return "برنامهٔ اصلاح‌شده بر اساس سابقه"
+	}}
+	eng, sender, users, bot := newFixture(t, stub)
+
+	onboard(t, eng, sender, bot, "ندارم")
+	if got := stub.callCount(); got != 1 {
+		t.Fatalf("llm calls = %d, want 1", got)
+	}
+
+	send(eng, sender, bot, labelEditPlan)
+	sendUpdate(eng, sender, bot, photoUpdate())
+
+	if got := stub.callCount(); got != 2 {
+		t.Fatalf("llm calls = %d, want 2 (extraction)", got)
+	}
+	if !strings.Contains(sender.last().Text, "تاریخچهٔ تمرین") {
+		t.Fatalf("revision upload ack = %q", sender.last().Text)
+	}
+	data := stateDataOf(t, users)
+	list, _ := data["previous_programs"].([]any)
+	if len(list) != 1 {
+		t.Fatalf("previous_programs = %d, want 1", len(list))
+	}
+	entry, _ := list[0].(map[string]any)
+	if entry["name"] != "photo.jpg" {
+		t.Fatalf("entry name = %v", entry["name"])
+	}
+
+	// «اعمال روی برنامه» triggers a revision that references the new history
+	send(eng, sender, bot, labelApplyHistory)
+	if got := stub.callCount(); got != 3 {
+		t.Fatalf("llm calls = %d, want 3 (applied revision)", got)
+	}
+	body := stub.body(2)
+	for _, want := range []string{"ددلیفت ۳×۵", "سابقه"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("revision prompt missing %q:\n%s", want, body)
+		}
+	}
+	if !strings.Contains(sender.allText(), "برنامهٔ اصلاح‌شده بر اساس سابقه") {
+		t.Fatalf("revised plan not sent:\n%s", sender.allText())
+	}
+}
+
+func TestQuotaRefundedWhenLLMFails(t *testing.T) {
+	stub := &llmStub{status: func(call int) int { return http.StatusInternalServerError }}
+	eng, sender, users, bot := newFixture(t, stub)
+
+	onboard(t, eng, sender, bot, "ندارم")
+	// failed plan must not consume the single free plan
+	if got := quotaOf(t, users, "free_plans_used"); got != 0 {
+		t.Fatalf("free_plans_used = %d, want 0 after refund", got)
+	}
+}

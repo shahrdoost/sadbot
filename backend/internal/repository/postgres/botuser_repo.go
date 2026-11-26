@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -234,6 +235,78 @@ func (r *BotUserRepo) SetStateScene(ctx context.Context, botID uuid.UUID, userID
 		    last_seen_at = now()
 		WHERE bot_id = $1 AND id = $2`, botID, userID, scene)
 	return err
+}
+
+// AddCoachCredits atomically adds n credits of `kind` to a coach user's
+// state.data.quotas and returns the new total. kind is "plan" or "revisions".
+// The row lock keeps a gateway callback and a panel grant from losing each
+// other's update.
+func (r *BotUserRepo) AddCoachCredits(ctx context.Context, botID uuid.UUID, userID int64, kind string, n int) (int, error) {
+	key := ""
+	switch kind {
+	case "plan":
+		key = "plan_credits"
+	case "revisions":
+		key = "revision_credits"
+	default:
+		return 0, fmt.Errorf("unknown coach credit kind %q", kind)
+	}
+
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var raw []byte
+	err = tx.QueryRow(ctx, `SELECT state FROM bot_end_users WHERE bot_id = $1 AND id = $2 FOR UPDATE`, botID, userID).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, fmt.Errorf("user not found")
+	}
+	if err != nil {
+		return 0, err
+	}
+
+	state := map[string]any{}
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &state); err != nil {
+			return 0, fmt.Errorf("decode state: %w", err)
+		}
+	}
+	data, _ := state["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+		state["data"] = data
+	}
+	quotas, _ := data["quotas"].(map[string]any)
+	if quotas == nil {
+		quotas = map[string]any{}
+		data["quotas"] = quotas
+	}
+	cur := 0
+	switch v := quotas[key].(type) {
+	case float64:
+		cur = int(v)
+	case int:
+		cur = v
+	}
+	cur += n
+	if cur < 0 {
+		cur = 0
+	}
+	quotas[key] = cur
+
+	out, err := json.Marshal(state)
+	if err != nil {
+		return 0, err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE bot_end_users SET state = $3 WHERE bot_id = $1 AND id = $2`, botID, userID, out); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	return cur, nil
 }
 
 func (r *BotUserRepo) CountAll(ctx context.Context) (int64, error) {

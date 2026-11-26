@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -246,5 +247,104 @@ func TestGatewayMode_NotDev_CreatesPending(t *testing.T) {
 		if p.Status != "failed" {
 			t.Fatalf("status = %s (want failed)", p.Status)
 		}
+	}
+}
+
+type memCoachCredits struct {
+	mu      sync.Mutex
+	credits map[string]int // botID:userID:kind
+}
+
+func newMemCoachCredits() *memCoachCredits {
+	return &memCoachCredits{credits: map[string]int{}}
+}
+
+func (c *memCoachCredits) AddCoachCredits(_ context.Context, botID uuid.UUID, userID int64, kind string, n int) (int, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	k := botID.String() + ":" + itoa(userID) + ":" + kind
+	c.credits[k] += n
+	return c.credits[k], nil
+}
+
+func TestBuyCoachPlan_DevModeCreditsPlan(t *testing.T) {
+	store := newMemPayments()
+	coach := newMemCoachCredits()
+	notes := &memNotifier{}
+	svc := NewService(store, newMemCoins(), devGateway(), notes, "cb")
+	svc.SetCoachCreditor(coach)
+	botID := uuid.New()
+
+	url, err := svc.BuyCoachPlan(context.Background(), botID, 7, 42, 250_000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if url != "dev://payment-success" {
+		t.Fatalf("url = %q", url)
+	}
+	if got := coach.credits[botID.String()+":7:plan"]; got != 1 {
+		t.Fatalf("plan credits = %d, want 1", got)
+	}
+	// amount is stored in rials (toman × 10)
+	for _, p := range store.rows {
+		if p.Kind != KindCoachPlan {
+			t.Fatalf("kind = %q", p.Kind)
+		}
+		if p.AmountRials != 2_500_000 {
+			t.Fatalf("amount = %d rials, want 2500000", p.AmountRials)
+		}
+	}
+	if len(notes.texts) != 1 || !strings.Contains(notes.texts[0], "برنامهٔ جدید") {
+		t.Fatalf("notifications = %v", notes.texts)
+	}
+}
+
+func TestBuyCoachRevisions_DevModeCreditsPack(t *testing.T) {
+	store := newMemPayments()
+	coach := newMemCoachCredits()
+	notes := &memNotifier{}
+	svc := NewService(store, newMemCoins(), devGateway(), notes, "cb")
+	svc.SetCoachCreditor(coach)
+	botID := uuid.New()
+
+	url, err := svc.BuyCoachRevisions(context.Background(), botID, 7, 42, 150_000, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if url != "dev://payment-success" {
+		t.Fatalf("url = %q", url)
+	}
+	if got := coach.credits[botID.String()+":7:revisions"]; got != 10 {
+		t.Fatalf("revision credits = %d, want 10", got)
+	}
+	for _, p := range store.rows {
+		if p.Kind != KindCoachRevisions || p.AmountRials != 1_500_000 || p.Coins != 10 {
+			t.Fatalf("payment = %+v", p)
+		}
+	}
+	if len(notes.texts) != 1 || !strings.Contains(notes.texts[0], "10 اصلاح") {
+		t.Fatalf("notifications = %v", notes.texts)
+	}
+
+	// re-completing the same payment must not grant the pack twice
+	var pid uuid.UUID
+	for id := range store.rows {
+		pid = id
+	}
+	if err := svc.Complete(context.Background(), pid); err != nil {
+		t.Fatalf("re-complete: %v", err)
+	}
+	if got := coach.credits[botID.String()+":7:revisions"]; got != 10 {
+		t.Fatalf("revision credits = %d (double credit?)", got)
+	}
+}
+
+func TestCoachPayment_NoCreditorDoesNotCrash(t *testing.T) {
+	store := newMemPayments()
+	svc := NewService(store, newMemCoins(), devGateway(), nil, "cb")
+	botID := uuid.New()
+
+	if _, err := svc.BuyCoachPlan(context.Background(), botID, 7, 42, 250_000); err != nil {
+		t.Fatal(err)
 	}
 }

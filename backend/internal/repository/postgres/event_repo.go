@@ -96,6 +96,32 @@ func (r *EventRepo) List(ctx context.Context, botID uuid.UUID, f EventFilter) (*
 	return page, rows.Err()
 }
 
+// ListByUser returns one user's newest events (the coach admin drawer).
+func (r *EventRepo) ListByUser(ctx context.Context, botID uuid.UUID, userID int64, limit int) ([]domain.BotUserEvent, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	rows, err := r.db.Query(ctx, `
+		SELECT e.id, e.bot_id, e.user_id, u.username, u.first_name, e.kind, e.text, e.meta, e.created_at
+		FROM bot_user_events e
+		LEFT JOIN bot_end_users u ON u.id = e.user_id AND u.bot_id = e.bot_id
+		WHERE e.bot_id = $1 AND e.user_id = $2
+		ORDER BY e.created_at DESC LIMIT $3`, botID, userID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []domain.BotUserEvent{}
+	for rows.Next() {
+		var e domain.BotUserEvent
+		if err := rows.Scan(&e.ID, &e.BotID, &e.UserID, &e.Username, &e.FirstName, &e.Kind, &e.Text, &e.Meta, &e.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
 // Purge deletes message events older than messageRetention and other events older than otherRetention.
 func (r *EventRepo) Purge(ctx context.Context, messageRetention, otherRetention time.Duration) (int64, error) {
 	tag, err := r.db.Exec(ctx, `

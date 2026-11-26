@@ -94,6 +94,11 @@ var welcomeMenuSpec = []SettingField{
 var coachSpec = []SettingField{
 	{Key: "coach_enabled", Label: "بات مربی فعال", Group: "general", Kind: "bool", Min: 0, Max: 1},
 	{Key: "coach_plan_days", Label: "طول برنامه (روز)", Group: "plan", Kind: "int", Min: 1, Max: 14},
+	{Key: "coach_free_plans", Label: "تعداد برنامهٔ رایگان", Group: "plan", Kind: "int", Min: 0, Max: 100},
+	{Key: "coach_plan_price", Label: "قیمت هر برنامه (تومان)", Group: "plan", Kind: "int", Min: 0, Max: 100000000},
+	{Key: "coach_max_revisions", Label: "سقف اصلاح هر برنامه", Group: "plan", Kind: "int", Min: 0, Max: 100},
+	{Key: "coach_revision_pack_price", Label: "قیمت بستهٔ اصلاح (تومان)", Group: "plan", Kind: "int", Min: 0, Max: 100000000},
+	{Key: "coach_revision_pack_size", Label: "تعداد اصلاح در هر بسته", Group: "plan", Kind: "int", Min: 1, Max: 100},
 }
 
 // SettingsOf merges the current prices onto the field spec, returning the

@@ -52,6 +52,8 @@ SEED_ADMIN_PASSWORD=...        # رمز ادمین پنل
 TGSIDECAR_KEY=...              # کلید بک‌اند ↔ tgsidecar
 TG_API_ID / TG_API_HASH        # اپلیکیشن تلگرام (MTProto)
 PAYMENT_*                      # درگاه (PAYMENT_DEV_MODE برای تست)
+LLM_BASE_URL / LLM_API_KEY / LLM_MODEL          # مدل مشترک (پاک‌سازی محتوا)
+COACH_LLM_MODEL                                 # مدل مربی (پیش‌فرض anthropic/claude-sonnet-4.5، بینایی‌دار)
 OPS_BOT_TOKEN / OPS_CHANNEL_ID # کانال گزارش پرداخت (خالی = خاموش)
 OPS_REPORT_TOKEN               # توکن روت /api/v1/ops/payment-report (خالی = خاموش)
 ```
@@ -149,7 +151,7 @@ cat deploy/e2e/explore_bots.py | /tmp/sb-ssh root@212.87.199.140 \
 | `explore_bots.py` | کاوشگر عمومی دکمه‌ها — هر دکمه را میفشارد، پاسخ/ویرایش کارت را ثبت میکند؛ کلیدواژه‌های خرید/برداشت/درگاه را skip میکند (`SAFE_SKIP`) |
 | `flow_dating.py` | جریان کامل دیتینگ (send-minimal: یک send در هر بخش، بقیه با callback) |
 | `flow_duel.py` | یک راند کامل سنگ‌کاغذ‌قیچی: بازی → حرکت → نتیجه → تبدیل/برداشت → رتبه‌بندی |
-| `flow_coach.py` | جریان کامل مربی هوشمند: `/start` → ۱۱ پاسخ پرسش‌نامه → خلاصه → تایید → انتظار برنامهٔ AI → اصلاح با «فشار خون دارم» (هر فراخوانی مدل تا ۱۲۰ ثانیه صبر می‌کند) |
+| `flow_coach.py` | جریان کامل مربی هوشمند: `/start` → ۱۱ پاسخ پرسش‌نامه → مرحلهٔ برنامه‌های قبلی (شامل آپلود PDF با `mime_type` + `DocumentAttributeFilename`) → خلاصه → تایید → انتظار برنامهٔ AI → اصلاح با «فشار خون دارم» → `/history` (هر فراخوانی مدل تا ۱۲۰ ثانیه صبر می‌کند) |
 | `live_cross_platform.py` | مچ و رلهٔ دوطرفهٔ تلگرام↔کت: `/start` → «🔗 غریبه» → انتظار «وصلت انجام شد» → متن → **PNG واقعی** با `send_file(..., force_document=False)` (پی‌لود جعلی به‌صورت document تحویل می‌شود و شاخهٔ عکس را رد می‌کند). کاربر کت باید از قبل در صف باشد؛ نتیجه را در `bot_user_events` و فید پنل چک کنید |
 | `scratchpad/e2e_nav_check.py` | nav-escape هدفمند @ashnadbot: برچسب‌های منوی home باید از promptهای ویرایش پروفایل (سن/نام) فرار کنند — اثبات زندهٔ رفع‌باگ ۲۰۲۶-۱۰-۲۶ |
 
@@ -169,6 +171,10 @@ cat deploy/e2e/explore_bots.py | /tmp/sb-ssh root@212.87.199.140 \
 | بات بعد از deploy «stopped» شد | (از ۲۰۲۶-۱۰-۱۸ دیگر عادی نیست — StopAll دیگر status را تغییر نمیدهد) اگر دیدید: `docker logs sadbot-backend \| grep runtime` + چک status در دیتابیس؛ در صورت نیاز `UPDATE bots SET status='running'` + ری‌استارت backend |
 | پیام منقضی-شد تکرار میرفت | (2026-10-17 رفع شد) سوییپر با مقدار `expired` که CHECK رد میکند → ردیف برای همیشه pending → اسپم هر دقیقه. حالا CAS با `failed` + اطلاع فقط یک بار؛ 남اگرده: `UPDATE payments SET status='failed' WHERE status='pending' AND created_at < now()-interval '15 minutes'` |
 | برای دیدن لاگ سوییپر | `docker logs sadbot-backend \| grep payment` |
+| سهمیه و پرداخت مربی | `docker exec -i sadbot-db psql -U sadbot -d sadbot -At -F '\|' -c "SELECT id, kind, status, amount_rials, coins, created_at FROM payments WHERE kind LIKE 'coach_%' ORDER BY created_at DESC LIMIT 20"` |
+| سهمیهٔ یک کاربر مربی | `docker exec -i sadbot-db psql -U sadbot -d sadbot -At -c "SELECT state->'data'->'quotas' FROM bot_end_users WHERE bot_id='8d0af4c2-ab81-4a3a-946d-bce3df2ceb33' AND id=<userID>"` |
+| پنل کاربران مربی | در پنل: بات coach → تب «👥 کاربران» (جدول + کشوی جزئیات + دکمه‌های `+۱ برنامه` / `+۱۰ اصلاح`). APIها: `GET /api/v1/bots/{id}/coach/users` و `GET /api/v1/bots/{id}/coach/users/{userID}` |
+| تغییر قیمت/سقف مربی | تب «🎛 تنظیمات عددی» بات: `coach_free_plans`، `coach_plan_price`، `coach_max_revisions`، `coach_revision_pack_price`، `coach_revision_pack_size` |
 | لاگ حذف تبلیغ توسط گیت محتوا | `docker logs sadbot-backend \| grep 'promo/ad dropped'` — با `hit "…"` نشانهٔ برخوردکرده را می‌گوید |
 | حذف پست‌های تبلیغی از کانال | اول dry-run (پیش‌فرض): `cat deploy/ops/scrub_promo_posts.py \| /tmp/sb-ssh root@… "docker exec -i -e PYTHONPATH=/app -e SCRUB_LIMIT=2000 sadbot-tgsidecar python3 -"`؛ بعد از دیدن idها همان را با `-e APPLY=1` اجرا کنید |
 | دیدن متن چند پیام کانال (قبل از حذف) | `PREVIEW_CHANNEL=@mr_trader_here PREVIEW_IDS=3179,3948` یا `PREVIEW_GREP='طوفان\|TOFAN'` با `deploy/ops/preview_messages.py` |

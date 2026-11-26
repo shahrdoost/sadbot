@@ -83,6 +83,30 @@ func (r *PaymentRepo) ListByBot(ctx context.Context, botID uuid.UUID, page, size
 	return out, total, rows.Err()
 }
 
+// ListByUser returns one user's newest payments (the coach admin drawer).
+func (r *PaymentRepo) ListByUser(ctx context.Context, botID uuid.UUID, userID int64, limit int) ([]domain.Payment, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	rows, err := r.db.Query(ctx, `
+		SELECT `+paymentCols+` FROM payments
+		WHERE bot_id = $1 AND user_id = $2
+		ORDER BY created_at DESC LIMIT $3`, botID, userID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []domain.Payment{}
+	for rows.Next() {
+		p, err := scanPayment(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *p)
+	}
+	return out, rows.Err()
+}
+
 // --- subscriptions ---
 
 const subCols = `id, bot_id, user_id, plan, status, amount_rials, payment_id, started_at, expires_at`

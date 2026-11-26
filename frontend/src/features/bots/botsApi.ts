@@ -341,6 +341,75 @@ export interface UserDetail {
   recent_events: Array<{ id: number; kind: string; text?: string; created_at: string }>
 }
 
+export interface CoachProfile {
+  gender?: string
+  age?: number
+  height?: number
+  weight?: number
+  goal?: string
+  activity?: string
+  days?: number
+  equipment?: string
+  sport?: string
+  level?: string
+  health?: string
+}
+
+export interface CoachPlanEntry {
+  at: string
+  kind: 'new' | 'revision'
+  note?: string
+  plan: string
+}
+
+export interface CoachProgramEntry {
+  name?: string
+  at?: string
+  summary: string
+}
+
+export interface CoachUserSummary {
+  user_id: number
+  telegram_id: number
+  platform: string
+  username?: string
+  first_name?: string
+  last_name?: string
+  is_blocked: boolean
+  first_seen_at: string
+  last_seen_at: string
+  step: string
+  profile: CoachProfile
+  has_plan: boolean
+  plan_count: number
+  revision_count: number
+  free_plans_used: number
+  free_plan_limit: number
+  plan_credits: number
+  revisions_used: number
+  revision_limit: number
+  revision_credits: number
+  prev_program_count: number
+  last_plan_at?: string
+  last_plan_kind?: string
+}
+
+export interface CoachUserDetail extends CoachUserSummary {
+  current_plan: string
+  plan_history: CoachPlanEntry[]
+  previous_programs: CoachProgramEntry[]
+  payments: Array<{
+    id: string
+    amount_rials: number
+    kind: string
+    gateway: string
+    status: string
+    note?: string
+    created_at: string
+  }>
+  events: Array<{ id: number; kind: string; text?: string; created_at: string }>
+}
+
 export interface SettingField {
   key: string
   label: string
@@ -772,6 +841,33 @@ export const sadbotApi = createApi({
       query: (botId) => `/bots/${botId}/admin/blocks`,
       providesTags: (_r, _e, botId) => [{ type: 'Blocks', id: botId }],
     }),
+
+    // --- coach template: per-user plans, revisions, history, quotas ---
+    listCoachUsers: builder.query<
+      { users: CoachUserSummary[]; total: number },
+      { botId: string; q?: string; page?: number }
+    >({
+      query: ({ botId, ...params }) => ({ url: `/bots/${botId}/coach/users`, params }),
+      providesTags: (_r, _e, { botId }) => [{ type: 'BotUser', botId }],
+    }),
+    getCoachUser: builder.query<CoachUserDetail, { botId: string; userId: number }>({
+      query: ({ botId, userId }) => `/bots/${botId}/coach/users/${userId}`,
+      providesTags: (_r, _e, { botId, userId }) => [{ type: 'BotUser', id: `${botId}:${userId}` }],
+    }),
+    grantCoachCredits: builder.mutation<
+      { total: number },
+      { botId: string; userId: number; kind: 'plan' | 'revisions'; n: number }
+    >({
+      query: ({ botId, userId, ...body }) => ({
+        url: `/bots/${botId}/coach/users/${userId}/credits`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: (_r, _e, { botId, userId }) => [
+        { type: 'BotUser', botId },
+        { type: 'BotUser', id: `${botId}:${userId}` },
+      ],
+    }),
   }),
 })
 
@@ -844,4 +940,7 @@ export const {
   useSetAIEnabledMutation,
   useScanTelegramBlocksMutation,
   useListBlockPairsQuery,
+  useListCoachUsersQuery,
+  useGetCoachUserQuery,
+  useGrantCoachCreditsMutation,
 } = sadbotApi

@@ -33,6 +33,8 @@ type Deps struct {
 	PanelH *handlers.PanelHandler
 	// AdminOpsH serves per-user panel actions (coins, reset, block, stuck scan).
 	AdminOpsH *handlers.AdminOpsHandler
+	// CoachH serves the coach template's per-user admin panel.
+	CoachH *handlers.CoachHandler
 	// ContentH serves the content-template panel (settings, folders, ledger, clone).
 	ContentH *handlers.ContentHandler
 }
@@ -155,6 +157,13 @@ func NewRouter(d Deps) http.Handler {
 			// telegram-block probe + user-level block relationships
 			r.With(botPerm(domain.PermBotConfig)).Post("/api/v1/bots/{botID}/admin/telegram-blocks/scan", d.AdminOpsH.ScanTelegramBlocks)
 			r.With(botPerm(domain.PermBotRead)).Get("/api/v1/bots/{botID}/admin/blocks", d.AdminOpsH.BlockPairs)
+		}
+
+		// coach per-user panel: profile, plans, revisions, history, quotas
+		if d.CoachH != nil {
+			r.With(botPerm(domain.PermBotUsers)).Get("/api/v1/bots/{botID}/coach/users", d.CoachH.Users)
+			r.With(botPerm(domain.PermBotUsers)).Get("/api/v1/bots/{botID}/coach/users/{userID}", d.CoachH.UserDetail)
+			r.With(botPerm(domain.PermBotFinance)).Post("/api/v1/bots/{botID}/coach/users/{userID}/credits", d.CoachH.GrantCredits)
 		}
 
 		// finance — superadmin only

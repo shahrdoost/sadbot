@@ -18,10 +18,12 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"sadbot/internal/domain"
 	"sadbot/internal/engine"
 	"sadbot/internal/llm"
+	"sadbot/internal/payment"
 	"sadbot/internal/telegram"
 
 	"github.com/google/uuid"
@@ -73,6 +75,8 @@ const (
 	labelOtherSport   = "✍️ سایر (تایپ کن)"
 	labelProgramsDone = "✅ تمام شد، ادامه بده"
 	labelProgramsSkip = "⏭ رد کن (برنامه‌ای ندارم)"
+	labelHistory      = "📄 تاریخچه تمرین"
+	labelApplyHistory = "✅ اعمال روی برنامه"
 )
 
 var genderRows = [][]string{{"👨 مرد", "👩 زن"}}
@@ -184,7 +188,7 @@ func (t *Template) DefaultTexts() []byte {
 	return []byte(`{
 		"coach.welcome": "سلام 👋\nمن «مربی هوشمند من» هستم و برات یک برنامهٔ تمرینی اختصاصی می‌سازم.\n\nقبل از ساخت برنامه چند سؤال کوتاه می‌پرسم: مشخصات بدنی، هدف، سطح فعالیت، تجهیزات، ورزش و سطح تجربه. بعد همه رو به مدل هوش مصنوعی می‌فرستم و برنامه‌ات رو آماده می‌کنم.\n\nراهنما: /help",
 		"coach.main": "🏠 منوی اصلی\n\nاز دکمه‌های پایین انتخاب کن:",
-		"coach.help": "ℹ️ راهنمای مربی هوشمند\n\n۱) با /start پرسش‌ها رو شروع کن یا ادامه بده.\n۲) قد، وزن، جنسیت، سن، هدف، سطح فعالیت، روزهای تمرین و تجهیزاتت رو بگو.\n۳) ورزش و سطحت رو انتخاب کن (برای هر سطح مثال آورده شده).\n۴) اگر سطحت متوسط یا پیشرفته باشه، می‌تونی عکس یا PDF برنامه‌های قبلی‌ات رو بفرستی تا تحلیل بشن.\n۵) برنامهٔ تمرینی اختصاصی‌ات ساخته می‌شه.\n\n✏️ اصلاح برنامه: بعد از ساخت برنامه، کافیه بنویسی چه چیزی باید عوض بشه؛ مثلاً «فشار خون دارم»، «زانو درد دارم» یا «فقط ۳ روز می‌تونم».\n\nدستورها: /start شروع، /plan برنامهٔ من، /revise اصلاح، /new برنامهٔ جدید، /menu منو\n\n⚠️ این برنامه جایگزین نظر پزشک نیست؛ اگر بیماری یا آسیب جدی داری، قبل از شروع با پزشک هماهنگ کن.",
+		"coach.help": "ℹ️ راهنمای مربی هوشمند\n\n۱) با /start پرسش‌ها رو شروع کن یا ادامه بده.\n۲) قد، وزن، جنسیت، سن، هدف، سطح فعالیت، روزهای تمرین و تجهیزاتت رو بگو.\n۳) ورزش و سطحت رو انتخاب کن (برای هر سطح مثال آورده شده).\n۴) اگر سطحت متوسط یا پیشرفته باشه، می‌تونی عکس یا PDF برنامه‌های قبلی‌ات رو بفرستی تا تحلیل بشن و در تاریخچهٔ تمرین ذخیره بشن.\n۵) برنامهٔ تمرینی اختصاصی‌ات ساخته می‌شه.\n\n✏️ اصلاح برنامه: بعد از ساخت برنامه، کافیه بنویسی چه چیزی باید عوض بشه؛ مثلاً «فشار خون دارم»، «زانو درد دارم» یا «فقط ۳ روز می‌تونم». عکس/PDF برنامهٔ قبلی رو هم می‌تونی همین‌جا بفرستی.\n📄 تاریخچه تمرین: با /history یا دکمهٔ «📄 تاریخچه تمرین» ببین چه برنامه‌هایی داری و چه فایل‌هایی تحلیل شده.\n\n🎁 ۲ برنامهٔ اول رایگانه؛ بعد از آن هر برنامه ۲۵۰٬۰۰۰ تومان. هر برنامه ۱۰ اصلاح رایگان داره و بعد از آن می‌تونی بستهٔ ۱۰ اصلاح رو ۱۵۰٬۰۰۰ تومان بخری.\n\nدستورها: /start شروع، /plan برنامهٔ من، /revise اصلاح، /new برنامهٔ جدید، /history تاریخچه، /menu منو\n\n⚠️ این برنامه جایگزین نظر پزشک نیست؛ اگر بیماری یا آسیب جدی داری، قبل از شروع با پزشک هماهنگ کن.",
 		"coach.ask.gender": "۱ از ۱۱ — جنسیتت چیه؟",
 		"coach.ask.age": "۲ از ۱۱ — چند سالته؟\n\nمثال: ۲۸\n(عدد بین ۱۰ تا ۱۰۰)",
 		"coach.ask.height": "۳ از ۱۱ — قدت چند سانتی‌متره؟\n\nمثال: ۱۷۵\n(عدد بین ۱۰۰ تا ۲۵۰)",
@@ -204,7 +208,7 @@ func (t *Template) DefaultTexts() []byte {
 		"coach.programs.wrongstep": "📎 الان فایل لازم نیست. اگر می‌خوای برنامهٔ قبلی‌ات تحلیل بشه، با /new اطلاعاتت رو از نو کامل کن. فعلاً از منوی پایین ادامه بده.",
 		"coach.ask.level": "۱۰ از ۱۱ — سطحت توی «{sport}» چیه؟\n\n🟢 مبتدی — تازه شروع کردی یا کمتر از ۳ ماه سابقه داری.\nمثال: هفته‌ای ۱ تا ۲ جلسه، حرکات پایه و استراحت بیشتر.\n\n🟡 متوسط — ۳ ماه تا ۲ سال سابقه داری و حرکات پایه رو بلدی.\nمثال: هفته‌ای ۳ تا ۴ جلسه با وزنه یا مسافت متوسط.\n\n🔴 پیشرفته — بیش از ۲ سال تمرین منظم و هدف عملکردی داری.\nمثال: هفته‌ای ۴ تا ۶ جلسه با شدت و حجم بالا.\n\nسطحت رو انتخاب کن:",
 		"coach.ask.health": "۱۱ از ۱۱ — وضعیت سلامتیت چطوره؟\n\nاگر بیماری، آسیب یا محدودیتی داری بنویس؛ مثلاً:\n• «فشار خون دارم»\n• «زانوی راستم آسیب دیده»\n• «دیسک کمر دارم»\n\nاگر هیچ موردی نداری، دکمهٔ «✅ هیچ موردی ندارم» رو بزن:",		"coach.summary": "📋 خلاصهٔ اطلاعات تو:\n\n👤 جنسیت: {gender}\n🎂 سن: {age} سال\n📏 قد: {height} سانتی‌متر\n⚖️ وزن: {weight} کیلوگرم\n🎯 هدف: {goal}\n🚶 سطح فعالیت: {activity}\n📅 روزهای تمرین: {days} روز در هفته\n🏋️ تجهیزات: {equipment}\n🏅 ورزش: {sport}\n📊 سطح: {level}\n📄 سابقهٔ برنامه: {prev}\n🩺 سلامت: {health}\n\nهمه‌چیز درسته؟",
-		"coach.ask.revision": "✏️ چه چیزی رو در برنامه تغییر بدم؟\n\nمی‌تونی مستقیم بنویسی؛ مثلاً:\n• «فشار خون دارم، حرکات سنگین رو کم کن»\n• «زانو درد دارم»\n• «فقط ۳ روز می‌تونم تمرین کنم»\n• «برنامه رو کوتاه‌تر و ساده‌تر کن»",
+		"coach.ask.revision": "✏️ چه چیزی رو در برنامه تغییر بدم؟\n\nمی‌تونی مستقیم بنویسی؛ مثلاً:\n• «فشار خون دارم، حرکات سنگین رو کم کن»\n• «زانو درد دارم»\n• «فقط ۳ روز می‌تونم تمرین کنم»\n• «برنامه رو کوتاه‌تر و ساده‌تر کن»\n\n📎 اگر عکس یا PDF برنامه‌های قبلی‌ات رو داری، همین‌جا بفرست تا تحلیل بشه و به تاریخچهٔ تمرین اضافه بشه؛ بعد «{apply}» رو بزن.",
 		"coach.generating": "⏳ دارم برنامهٔ اختصاصی «{sport}» رو با اطلاعات تو می‌سازم...\n\nممکنه تا ۳۰ ثانیه طول بکشه. لطفاً صبر کن.",
 		"coach.llm.disabled": "⚠️ سرویس هوش مصنوعی الان تنظیم نشده و نمی‌تونم برنامه بسازم.\n\nبه مدیر بات اطلاع بده و بعد دوباره تلاش کن.",
 		"coach.llm.error": "⚠️ ساخت برنامه ناموفق بود (خطای موقت سرویس هوش مصنوعی).\n\nدوباره تلاش کن؛ اگر تکرار شد کمی بعد سر بزن.",
@@ -218,6 +222,22 @@ func (t *Template) DefaultTexts() []byte {
 		"coach.invalid.sport": "اسم ورزش رو کوتاه و واضح بنویس (مثلاً «تنیس»).",
 		"coach.invalid.health": "متن سلامت خیلی طولانیه؛ لطفاً کوتاه‌تر بنویس (حداکثر ۵۰۰ حرف).",
 		"coach.invalid.number": "❌ «{field}» باید یک عدد بین {min} و {max} باشه.\nمثال: {example}\n\nدوباره بفرست:",
+		"coach.history.title": "📄 تاریخچهٔ تمرین",
+		"coach.history.empty": "هنوز سابقه‌ای ثبت نشده.\n\nاگر برنامهٔ قبلی داری، در مرحلهٔ «✏️ اصلاح برنامه» یا هنگام پرسش‌ها عکس/PDF بفرست تا تحلیل و ذخیره شود.",
+		"coach.history.prev": "🗂 برنامه‌های قبلی که فرستادی:",
+		"coach.history.plans": "🏋️ برنامه‌های ساخته‌شده:",
+		"coach.history.plan_new": "برنامهٔ جدید",
+		"coach.history.plan_rev": "اصلاح",
+		"coach.quota.plan": "🎁 سهمیهٔ ۲ برنامهٔ رایگانت تمام شده.\n\nبرای ساخت برنامهٔ جدید {price} تومان پرداخت کن. بعد از پرداخت، «📝 ساخت برنامه» رو بزن.",
+		"coach.quota.revisions": "✏️ ۱۰ اصلاح این برنامه تموم شده.\n\nبرای ۱۰ اصلاح جدید {price} تومان پرداخت کن. بعد از پرداخت، «✏️ اصلاح برنامه» رو بزن.",
+		"coach.pay.plan_title": "💳 خرید برنامهٔ جدید",
+		"coach.pay.revisions_title": "💳 خرید بستهٔ ۱۰ اصلاح",
+		"coach.pay.vpn": "⚠️ قبل از ورود به درگاه پرداخت، فیلترشکن (VPN) رو خاموش کن. بعد از پرداخت می‌تونی روشنش کنی.",
+		"coach.pay.unavailable": "⚠️ سرویس پرداخت الان در دسترس نیست. کمی بعد دوباره تلاش کن.",
+		"coach.pay.not_verified": "⏳ پرداختت هنوز تایید نشده. اگر پرداخت کردی، یک دقیقه بعد دوباره «✅ بررسی پرداخت» رو بزن.",
+		"coach.pay.verified": "✅ پرداخت تایید شد.\n\nاگر برنامه خریدی «📝 ساخت برنامه» رو بزن؛ اگر بستهٔ اصلاح خریدی «✏️ اصلاح برنامه» رو بزن.",
+		"coach.file.rev.saved": "✅ فایل {n} تحلیل و به تاریخچهٔ تمرین اضافه شد.\n\nاگر می‌خوای برنامه بر اساسش به‌روز بشه، «{apply}» رو بزن یا توضیح بده چه چیزی عوض بشه.",
+		"coach.file.main.saved": "✅ فایل {n} تحلیل و به تاریخچهٔ تمرین اضافه شد.\n\nبرای اعمال روی برنامه، «✏️ اصلاح برنامه» رو بزن.",
 		"coach.disabled": "این بات فعلاً غیرفعاله."
 	}`)
 }
@@ -227,7 +247,12 @@ func (t *Template) DefaultMenus() []byte { return []byte(`{}`) }
 func (t *Template) DefaultPrices() []byte {
 	return []byte(`{
 		"coach_enabled": 1,
-		"coach_plan_days": 7
+		"coach_plan_days": 7,
+		"coach_free_plans": 2,
+		"coach_plan_price": 250000,
+		"coach_max_revisions": 10,
+		"coach_revision_pack_price": 150000,
+		"coach_revision_pack_size": 10
 	}`)
 }
 
@@ -244,43 +269,59 @@ var textDefaults = func() map[string]string {
 // Fallback aliases used by ttext call sites. Keeping them as vars (not consts)
 // lets the deck above stay the single source of truth.
 var (
-	defaultWelcome       = textDefaults["coach.welcome"]
-	defaultMain          = textDefaults["coach.main"]
-	defaultHelp          = textDefaults["coach.help"]
-	defaultAskGender     = textDefaults["coach.ask.gender"]
-	defaultAskAge        = textDefaults["coach.ask.age"]
-	defaultAskHeight     = textDefaults["coach.ask.height"]
-	defaultAskWeight     = textDefaults["coach.ask.weight"]
-	defaultAskGoal       = textDefaults["coach.ask.goal"]
-	defaultAskActivity   = textDefaults["coach.ask.activity"]
-	defaultAskDays       = textDefaults["coach.ask.days"]
-	defaultAskEquipment  = textDefaults["coach.ask.equipment"]
-	defaultAskSport      = textDefaults["coach.ask.sport"]
-	defaultAskSportOther = textDefaults["coach.ask.sport_other"]
-	defaultAskPrograms   = textDefaults["coach.ask.programs"]
-	defaultProgReceived  = textDefaults["coach.programs.received"]
-	defaultProgError     = textDefaults["coach.programs.error"]
-	defaultProgLimit     = textDefaults["coach.programs.limit"]
-	defaultProgBadType   = textDefaults["coach.programs.badtype"]
-	defaultProgTooBig    = textDefaults["coach.programs.toobig"]
-	defaultProgWrongStep = textDefaults["coach.programs.wrongstep"]
-	defaultAskLevel      = textDefaults["coach.ask.level"]
-	defaultAskHealth     = textDefaults["coach.ask.health"]
-	defaultSummary       = textDefaults["coach.summary"]
-	defaultAskRevision   = textDefaults["coach.ask.revision"]
-	defaultGenerating    = textDefaults["coach.generating"]
-	defaultLLMDisabled   = textDefaults["coach.llm.disabled"]
-	defaultLLMError      = textDefaults["coach.llm.error"]
-	defaultPlanTitle     = textDefaults["coach.plan.title"]
-	defaultPlanReady     = textDefaults["coach.plan.ready"]
-	defaultEditMenu      = textDefaults["coach.edit.menu"]
-	defaultNoPlan        = textDefaults["coach.no.plan"]
-	defaultUnknown       = textDefaults["coach.unknown"]
-	defaultInvalidChoice = textDefaults["coach.invalid.choice"]
-	defaultInvalidGender = textDefaults["coach.invalid.gender"]
-	defaultInvalidSport  = textDefaults["coach.invalid.sport"]
-	defaultInvalidHealth = textDefaults["coach.invalid.health"]
-	defaultInvalidNumber = textDefaults["coach.invalid.number"]
+	defaultWelcome        = textDefaults["coach.welcome"]
+	defaultMain           = textDefaults["coach.main"]
+	defaultHelp           = textDefaults["coach.help"]
+	defaultAskGender      = textDefaults["coach.ask.gender"]
+	defaultAskAge         = textDefaults["coach.ask.age"]
+	defaultAskHeight      = textDefaults["coach.ask.height"]
+	defaultAskWeight      = textDefaults["coach.ask.weight"]
+	defaultAskGoal        = textDefaults["coach.ask.goal"]
+	defaultAskActivity    = textDefaults["coach.ask.activity"]
+	defaultAskDays        = textDefaults["coach.ask.days"]
+	defaultAskEquipment   = textDefaults["coach.ask.equipment"]
+	defaultAskSport       = textDefaults["coach.ask.sport"]
+	defaultAskSportOther  = textDefaults["coach.ask.sport_other"]
+	defaultAskPrograms    = textDefaults["coach.ask.programs"]
+	defaultProgReceived   = textDefaults["coach.programs.received"]
+	defaultProgError      = textDefaults["coach.programs.error"]
+	defaultProgLimit      = textDefaults["coach.programs.limit"]
+	defaultProgBadType    = textDefaults["coach.programs.badtype"]
+	defaultProgTooBig     = textDefaults["coach.programs.toobig"]
+	defaultProgWrongStep  = textDefaults["coach.programs.wrongstep"]
+	defaultAskLevel       = textDefaults["coach.ask.level"]
+	defaultAskHealth      = textDefaults["coach.ask.health"]
+	defaultSummary        = textDefaults["coach.summary"]
+	defaultAskRevision    = textDefaults["coach.ask.revision"]
+	defaultHistoryTitle   = textDefaults["coach.history.title"]
+	defaultHistoryEmpty   = textDefaults["coach.history.empty"]
+	defaultHistoryPrev    = textDefaults["coach.history.prev"]
+	defaultHistoryPlans   = textDefaults["coach.history.plans"]
+	defaultPlanNewKind    = textDefaults["coach.history.plan_new"]
+	defaultPlanRevKind    = textDefaults["coach.history.plan_rev"]
+	defaultQuotaPlan      = textDefaults["coach.quota.plan"]
+	defaultQuotaRevs      = textDefaults["coach.quota.revisions"]
+	defaultPayPlanTitle   = textDefaults["coach.pay.plan_title"]
+	defaultPayRevsTitle   = textDefaults["coach.pay.revisions_title"]
+	defaultPayVPN         = textDefaults["coach.pay.vpn"]
+	defaultPayUnavailable = textDefaults["coach.pay.unavailable"]
+	defaultPayNotVerified = textDefaults["coach.pay.not_verified"]
+	defaultPayVerified    = textDefaults["coach.pay.verified"]
+	defaultFileRevSaved   = textDefaults["coach.file.rev.saved"]
+	defaultFileMainSaved  = textDefaults["coach.file.main.saved"]
+	defaultGenerating     = textDefaults["coach.generating"]
+	defaultLLMDisabled    = textDefaults["coach.llm.disabled"]
+	defaultLLMError       = textDefaults["coach.llm.error"]
+	defaultPlanTitle      = textDefaults["coach.plan.title"]
+	defaultPlanReady      = textDefaults["coach.plan.ready"]
+	defaultEditMenu       = textDefaults["coach.edit.menu"]
+	defaultNoPlan         = textDefaults["coach.no.plan"]
+	defaultUnknown        = textDefaults["coach.unknown"]
+	defaultInvalidChoice  = textDefaults["coach.invalid.choice"]
+	defaultInvalidGender  = textDefaults["coach.invalid.gender"]
+	defaultInvalidSport   = textDefaults["coach.invalid.sport"]
+	defaultInvalidHealth  = textDefaults["coach.invalid.health"]
+	defaultInvalidNumber  = textDefaults["coach.invalid.number"]
 )
 
 // ReplaceViews makes each question replace the previous screen instead of
@@ -294,6 +335,7 @@ func (t *Template) BotCommands() []telegram.BotCommand {
 		{Command: "plan", Description: "برنامهٔ تمرینی من"},
 		{Command: "revise", Description: "اصلاح برنامه"},
 		{Command: "new", Description: "ساخت برنامهٔ جدید"},
+		{Command: "history", Description: "تاریخچهٔ تمرین"},
 		{Command: "menu", Description: "منوی اصلی"},
 		{Command: "help", Description: "راهنما"},
 	}
@@ -346,39 +388,153 @@ func setEditing(bc *engine.BotContext, v bool) {
 	bc.SaveState()
 }
 
-// --- previous programs (photos / PDFs) ---
+// --- previous programs (photos / PDFs) and training history ---
 
 const (
-	maxProgramFiles = 5
-	maxProgramBytes = 8 << 20 // Telegram bot downloads are capped at 10MB
+	maxProgramFiles = 5 // files accepted during the onboarding programs step
+	maxProgramBytes = 8 << 20
+	maxPrevEntries  = 10 // keep the newest analyses as training history
+	maxPlanHistory  = 10 // keep the newest generated plans
 )
 
 func needsPrograms(level string) bool {
 	return level == "متوسط" || level == "پیشرفته"
 }
 
-// prevPrograms returns the analysed summaries of the files the user sent.
-// State round-trips through JSON, so the slice may be []string or []any.
-func prevPrograms(bc *engine.BotContext) []string {
+// prevProgramEntries returns the analysed files with their names and dates.
+// Older state stored a plain []string of summaries; both shapes are accepted.
+func prevProgramEntries(bc *engine.BotContext) []map[string]any {
+	out := []map[string]any{}
 	switch v := stateData(bc)["previous_programs"].(type) {
 	case []string:
-		return v
-	case []any:
-		out := make([]string, 0, len(v))
-		for _, item := range v {
-			if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
-				out = append(out, s)
+		for _, s := range v {
+			if strings.TrimSpace(s) != "" {
+				out = append(out, map[string]any{"summary": s})
 			}
 		}
-		return out
+	case []any:
+		for _, item := range v {
+			switch item := item.(type) {
+			case string:
+				if strings.TrimSpace(item) != "" {
+					out = append(out, map[string]any{"summary": item})
+				}
+			case map[string]any:
+				if s, _ := item["summary"].(string); strings.TrimSpace(s) != "" {
+					out = append(out, item)
+				}
+			}
+		}
 	}
-	return nil
+	return out
+}
+
+// prevPrograms returns just the summaries for the plan prompt.
+func prevPrograms(bc *engine.BotContext) []string {
+	entries := prevProgramEntries(bc)
+	out := make([]string, 0, len(entries))
+	for _, e := range entries {
+		if s, _ := e["summary"].(string); strings.TrimSpace(s) != "" {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 func addPrevProgram(bc *engine.BotContext, text string) {
-	list := append(prevPrograms(bc), text)
-	stateData(bc)["previous_programs"] = list
+	addPrevProgramEntry(bc, "", text)
+}
+
+func addPrevProgramEntry(bc *engine.BotContext, name, summary string) {
+	entries := prevProgramEntries(bc)
+	entries = append(entries, map[string]any{
+		"name":    strings.TrimSpace(name),
+		"at":      time.Now().UTC().Format(time.RFC3339),
+		"summary": summary,
+	})
+	if len(entries) > maxPrevEntries {
+		entries = entries[len(entries)-maxPrevEntries:]
+	}
+	stateData(bc)["previous_programs"] = entries
 	bc.SaveState()
+}
+
+// --- plan history / quotas ---
+
+func planEntries(bc *engine.BotContext) []map[string]any {
+	out := []map[string]any{}
+	list, _ := stateData(bc)["plan_history"].([]any)
+	for _, item := range list {
+		if m, ok := item.(map[string]any); ok {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func appendPlanHistory(bc *engine.BotContext, kind, note, plan string) {
+	entries := planEntries(bc)
+	entries = append(entries, map[string]any{
+		"at":   time.Now().UTC().Format(time.RFC3339),
+		"kind": kind, // "new" | "revision"
+		"note": strings.TrimSpace(note),
+		"plan": plan,
+	})
+	if len(entries) > maxPlanHistory {
+		entries = entries[len(entries)-maxPlanHistory:]
+	}
+	list := make([]any, len(entries))
+	for i := range entries {
+		list[i] = entries[i]
+	}
+	stateData(bc)["plan_history"] = list
+	bc.SaveState()
+}
+
+func quotasOf(bc *engine.BotContext) map[string]any {
+	data := stateData(bc)
+	q, _ := data["quotas"].(map[string]any)
+	if q == nil {
+		q = map[string]any{}
+		data["quotas"] = q
+	}
+	return q
+}
+
+func quotaInt(bc *engine.BotContext, key string) int {
+	switch v := quotasOf(bc)[key].(type) {
+	case float64:
+		return int(v)
+	case int:
+		return v
+	}
+	return 0
+}
+
+func addQuota(bc *engine.BotContext, key string, delta int) int {
+	n := quotaInt(bc, key) + delta
+	if n < 0 {
+		n = 0
+	}
+	quotasOf(bc)[key] = n
+	bc.SaveState()
+	return n
+}
+
+func freePlansLeft(bc *engine.BotContext) int {
+	left := bc.PriceInt("coach_free_plans", 2) - quotaInt(bc, "free_plans_used")
+	if left < 0 {
+		return 0
+	}
+	return left
+}
+
+func revisionLimit(bc *engine.BotContext) int {
+	return bc.PriceInt("coach_max_revisions", 10) + quotaInt(bc, "revision_credits")
+}
+
+func revisionsUsed(bc *engine.BotContext) int {
+	return quotaInt(bc, "revisions_used")
 }
 
 func programsAsked(bc *engine.BotContext) bool {
@@ -388,6 +544,25 @@ func programsAsked(bc *engine.BotContext) bool {
 
 func setProgramsAsked(bc *engine.BotContext, v bool) {
 	stateData(bc)["programs_asked"] = v
+	if v {
+		// a fresh programs step allows up to maxProgramFiles new uploads
+		stateData(bc)["programs_session"] = 0
+	}
+	bc.SaveState()
+}
+
+func sessionPrograms(bc *engine.BotContext) int {
+	switch v := stateData(bc)["programs_session"].(type) {
+	case float64:
+		return int(v)
+	case int:
+		return v
+	}
+	return 0
+}
+
+func incSessionPrograms(bc *engine.BotContext) {
+	stateData(bc)["programs_session"] = sessionPrograms(bc) + 1
 	bc.SaveState()
 }
 
@@ -399,6 +574,83 @@ func coachLLM(bc *engine.BotContext) *llm.Client {
 	}
 	c, _ := bc.Data["llm"].(*llm.Client)
 	return c
+}
+
+func coachPaySvc(bc *engine.BotContext) *payment.Service {
+	s, _ := bc.Data["payments"].(*payment.Service)
+	return s
+}
+
+func coachBotUUID(bc *engine.BotContext) (uuid.UUID, bool) {
+	id, err := uuid.Parse(bc.BotID)
+	return id, err == nil
+}
+
+// formatToman renders a whole-toman price with Persian digits and thousands
+// separators (۲۵۰٬۰۰۰).
+func formatToman(n int) string {
+	s := strconv.Itoa(n)
+	var b strings.Builder
+	for i, r := range s {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			b.WriteRune('٬')
+		}
+		b.WriteRune(r)
+	}
+	return faDigitsStr(b.String())
+}
+
+// offerPlanPurchase is shown when the free plans are used up and no plan
+// credit is left.
+func (t *Template) offerPlanPurchase(bc *engine.BotContext) {
+	price := bc.PriceInt("coach_plan_price", 250000)
+	text := fill(ttext(bc, "coach.quota.plan", defaultQuotaPlan), "price", formatToman(price))
+	t.sendCoachPayment(bc, text, price, payment.KindCoachPlan, 1,
+		ttext(bc, "coach.pay.plan_title", defaultPayPlanTitle))
+}
+
+// offerRevisionPurchase is shown when the current plan's revisions run out.
+func (t *Template) offerRevisionPurchase(bc *engine.BotContext) {
+	price := bc.PriceInt("coach_revision_pack_price", 150000)
+	size := bc.PriceInt("coach_revision_pack_size", 10)
+	text := fill(ttext(bc, "coach.quota.revisions", defaultQuotaRevs), "price", formatToman(price))
+	t.sendCoachPayment(bc, text, price, payment.KindCoachRevisions, size,
+		ttext(bc, "coach.pay.revisions_title", defaultPayRevsTitle))
+}
+
+func (t *Template) sendCoachPayment(bc *engine.BotContext, text string, price int, kind string, credits int, title string) {
+	svc := coachPaySvc(bc)
+	botID, ok := coachBotUUID(bc)
+	if svc == nil || !ok {
+		bc.ReplyKBD(ttext(bc, "coach.pay.unavailable", defaultPayUnavailable), mainRows(bc))
+		return
+	}
+	var (
+		url string
+		err error
+	)
+	if kind == payment.KindCoachPlan {
+		url, err = svc.BuyCoachPlan(context.Background(), botID, bc.UserID, bc.TelegramID, int64(price))
+	} else {
+		url, err = svc.BuyCoachRevisions(context.Background(), botID, bc.UserID, bc.TelegramID, int64(price), credits)
+	}
+	if err != nil {
+		log.Printf("[coach] create payment kind=%s: %v", kind, err)
+		bc.ReplyKBD(ttext(bc, "coach.pay.unavailable", defaultPayUnavailable), mainRows(bc))
+		return
+	}
+	if url == "dev://payment-success" {
+		bc.ReplyKBD(text+"\n\n✅ پرداخت آزمایشی تایید شد. دوباره عمل را انجام بده.", mainRows(bc))
+		return
+	}
+	bc.ReplyInline(
+		ttext(bc, "coach.pay.vpn", defaultPayVPN)+"\n\n"+title+" — "+formatToman(price)+" تومان\n\n"+text,
+		[][]engine.InlineButton{
+			{{Label: "💳 پرداخت", URL: url}},
+			{{Label: "✅ بررسی پرداخت", Callback: "act:coach:pay:verify"}},
+			{{Label: "🏠 منوی اصلی", Callback: "act:coach:home"}},
+		},
+	)
 }
 
 func pStr(p map[string]any, key string) string {
@@ -544,6 +796,9 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 		case "/new":
 			t.resetOnboarding(bc)
 			return true
+		case "/history":
+			t.showHistory(bc)
+			return true
 		case "/menu":
 			t.showMain(bc)
 			return true
@@ -562,6 +817,9 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 	switch text {
 	case labelHome:
 		t.showMain(bc)
+		return true
+	case labelHistory:
+		t.showHistory(bc)
 		return true
 	case labelBack:
 		switch stepOf(bc) {
@@ -698,6 +956,10 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 		t.handleMain(bc, text)
 
 	case stepRevision:
+		if text == labelApplyHistory {
+			t.generate(bc, "برنامه را بر اساس سابقهٔ تمرینی جدیدی که فرستادم به‌روز کن.", true)
+			return true
+		}
 		t.generate(bc, text, true)
 
 	case stepError:
@@ -722,7 +984,9 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 
 func (t *Template) resetOnboarding(bc *engine.BotContext) {
 	data := stateData(bc)
-	for _, key := range []string{"profile", "plan", "revision", "pending", "editing", "previous_programs", "programs_asked"} {
+	// Keep training history (previous_programs, plan_history) and paid quotas
+	// across a new plan; only the conversation progress resets.
+	for _, key := range []string{"profile", "plan", "revision", "pending", "editing", "programs_asked"} {
 		delete(data, key)
 	}
 	data["step"] = stepGender
@@ -825,8 +1089,12 @@ func (t *Template) prompt(bc *engine.BotContext, step string) {
 
 // faDigits renders a small integer with Persian digits (user-facing counts).
 func faDigits(n int) string {
+	return faDigitsStr(strconv.Itoa(n))
+}
+
+// faDigitsStr converts ASCII digits inside an arbitrary string to Persian.
+func faDigitsStr(s string) string {
 	digits := []rune("۰۱۲۳۴۵۶۷۸۹")
-	s := strconv.Itoa(n)
 	var b strings.Builder
 	for _, r := range s {
 		if r >= '0' && r <= '9' {
@@ -948,41 +1216,53 @@ func programMimeOK(mime string) bool {
 }
 
 // HandleMedia consumes photos/PDFs of old workout programs and stores a model
-// summary of each so the final plan can build on the user's real history.
+// summary of each so the plan can build on the user's real history. It works
+// during onboarding (stepPrograms) and later during «اصلاح برنامه» or from the
+// main menu, appending to the same training history.
 func (t *Template) HandleMedia(bc *engine.BotContext, msg *telegram.Message) bool {
 	if !enabled(bc) {
 		bc.Reply(ttext(bc, "coach.disabled", "این بات فعلاً غیرفعاله."))
 		return true
 	}
-	if stepOf(bc) != stepPrograms {
+	step := stepOf(bc)
+	plan, _ := stateData(bc)["plan"].(string)
+	if step != stepPrograms && step != stepRevision &&
+		!(step == stepMain && strings.TrimSpace(plan) != "") {
 		bc.ReplyKBD(ttext(bc, "coach.programs.wrongstep", defaultProgWrongStep), mainRows(bc))
 		return true
 	}
+	rows := mainRows(bc)
+	switch step {
+	case stepPrograms:
+		rows = programsRows
+	case stepRevision:
+		rows = revisionRowsFor(bc)
+	}
 	fileID, name, mime, size, ok := mediaOf(msg)
 	if !ok {
-		bc.ReplyKBD(ttext(bc, "coach.programs.badtype", defaultProgBadType), programsRows)
+		bc.ReplyKBD(ttext(bc, "coach.programs.badtype", defaultProgBadType), rows)
 		return true
 	}
 	known := programMimeOK(mime)
 	if !known && mime != "" && mime != "application/octet-stream" {
 		log.Printf("[coach] reject media name=%q mime=%q", name, mime)
-		bc.ReplyKBD(ttext(bc, "coach.programs.badtype", defaultProgBadType), programsRows)
+		bc.ReplyKBD(ttext(bc, "coach.programs.badtype", defaultProgBadType), rows)
 		return true
 	}
 	if size > maxProgramBytes {
-		bc.ReplyKBD(ttext(bc, "coach.programs.toobig", defaultProgTooBig), programsRows)
+		bc.ReplyKBD(ttext(bc, "coach.programs.toobig", defaultProgTooBig), rows)
 		return true
 	}
-	if len(prevPrograms(bc)) >= maxProgramFiles {
+	if step == stepPrograms && sessionPrograms(bc) >= maxProgramFiles {
 		bc.ReplyKBD(fill(ttext(bc, "coach.programs.limit", defaultProgLimit),
-			"done", labelProgramsDone), programsRows)
+			"done", labelProgramsDone), rows)
 		return true
 	}
 	fetch, _ := bc.Data["fileFetcher"].(engine.FileFetcher)
 	if fetch == nil {
 		log.Printf("[coach] no fileFetcher injected; cannot read %s", name)
 		bc.ReplyKBD(fill(ttext(bc, "coach.programs.error", defaultProgError),
-			"done", labelProgramsDone), programsRows)
+			"done", labelProgramsDone), rows)
 		return true
 	}
 	botID, err := uuid.Parse(bc.BotID)
@@ -994,7 +1274,7 @@ func (t *Template) HandleMedia(bc *engine.BotContext, msg *telegram.Message) boo
 	if err != nil {
 		log.Printf("[coach] download %s: %v", name, err)
 		bc.ReplyKBD(fill(ttext(bc, "coach.programs.error", defaultProgError),
-			"done", labelProgramsDone), programsRows)
+			"done", labelProgramsDone), rows)
 		return true
 	}
 	if !known {
@@ -1004,7 +1284,7 @@ func (t *Template) HandleMedia(bc *engine.BotContext, msg *telegram.Message) boo
 		}
 		if !programMimeOK(m) {
 			log.Printf("[coach] reject download name=%q ctype=%q bytes=%d", name, ctype, len(data))
-			bc.ReplyKBD(ttext(bc, "coach.programs.badtype", defaultProgBadType), programsRows)
+			bc.ReplyKBD(ttext(bc, "coach.programs.badtype", defaultProgBadType), rows)
 			return true
 		}
 		mime = m
@@ -1013,14 +1293,24 @@ func (t *Template) HandleMedia(bc *engine.BotContext, msg *telegram.Message) boo
 	if err != nil {
 		log.Printf("[coach] analyze %s: %v", name, err)
 		bc.ReplyKBD(fill(ttext(bc, "coach.programs.error", defaultProgError),
-			"done", labelProgramsDone), programsRows)
+			"done", labelProgramsDone), rows)
 		return true
 	}
-	addPrevProgram(bc, summary)
-	bc.ReplyKBD(fill(ttext(bc, "coach.programs.received", defaultProgReceived),
-		"n", name,
-		"count", faDigits(len(prevPrograms(bc))),
-		"done", labelProgramsDone), programsRows)
+	addPrevProgramEntry(bc, name, summary)
+	switch step {
+	case stepPrograms:
+		incSessionPrograms(bc)
+		bc.ReplyKBD(fill(ttext(bc, "coach.programs.received", defaultProgReceived),
+			"n", name,
+			"count", faDigits(len(prevPrograms(bc))),
+			"done", labelProgramsDone), programsRows)
+	case stepRevision:
+		bc.ReplyKBD(fill(ttext(bc, "coach.file.rev.saved", defaultFileRevSaved),
+			"n", name, "apply", labelApplyHistory), revisionRowsFor(bc))
+	default:
+		bc.ReplyKBD(fill(ttext(bc, "coach.file.main.saved", defaultFileMainSaved),
+			"n", name), mainRows(bc))
+	}
 	return true
 }
 
@@ -1235,13 +1525,20 @@ func (t *Template) showMain(bc *engine.BotContext) {
 }
 
 func mainRows(bc *engine.BotContext) [][]string {
+	var base [][]string
 	if plan, _ := stateData(bc)["plan"].(string); strings.TrimSpace(plan) != "" {
-		return mainPlanRows
+		base = mainPlanRows
+	} else if profileComplete(profileOf(bc)) {
+		base = mainReadyRows
+	} else {
+		base = mainStartRows
 	}
-	if profileComplete(profileOf(bc)) {
-		return mainReadyRows
+	rows := make([][]string, 0, len(base)+1)
+	rows = append(rows, base...)
+	if len(prevProgramEntries(bc)) > 0 || len(planEntries(bc)) > 0 {
+		rows = append(rows, []string{labelHistory})
 	}
-	return mainStartRows
+	return rows
 }
 
 func (t *Template) showPlanOrPrompt(bc *engine.BotContext) {
@@ -1278,7 +1575,16 @@ func (t *Template) handleMain(bc *engine.BotContext, text string) {
 		t.showPlanOrPrompt(bc)
 	case labelEditPlan:
 		t.askRevision(bc)
-	case labelNewPlan, labelRestart:
+	case labelNewPlan:
+		// «برنامه جدید» reuses the current profile so a paid plan does not
+		// force re-answering everything; quota is checked at generation.
+		// The separate «شروع از نو» button is the full reset.
+		if profileComplete(profileOf(bc)) {
+			t.generate(bc, "", false)
+			return
+		}
+		t.resetOnboarding(bc)
+	case labelRestart:
 		t.resetOnboarding(bc)
 	case labelEditProfile:
 		t.showEditMenu(bc)
@@ -1297,13 +1603,111 @@ func (t *Template) handleMain(bc *engine.BotContext, text string) {
 	}
 }
 
+// showHistory prints the analysed old programs and the generated plans so the
+// user can see what the coach has saved about them.
+func (t *Template) showHistory(bc *engine.BotContext) {
+	setStep(bc, stepMain)
+	prev := prevProgramEntries(bc)
+	plans := planEntries(bc)
+	if len(prev) == 0 && len(plans) == 0 {
+		bc.ReplyKBD(ttext(bc, "coach.history.empty", defaultHistoryEmpty), mainRows(bc))
+		return
+	}
+	var b strings.Builder
+	b.WriteString(ttext(bc, "coach.history.title", defaultHistoryTitle))
+	b.WriteString("\n")
+	if len(prev) > 0 {
+		b.WriteString("\n" + ttext(bc, "coach.history.prev", defaultHistoryPrev) + "\n")
+		for i, e := range prev {
+			name, _ := e["name"].(string)
+			if strings.TrimSpace(name) == "" {
+				name = "فایل"
+			}
+			fmt.Fprintf(&b, "\n%d) %s — %s\n", i+1, historyDate(e), name)
+			summary, _ := e["summary"].(string)
+			b.WriteString(strings.TrimSpace(summary))
+			b.WriteString("\n")
+		}
+	}
+	if len(plans) > 0 {
+		b.WriteString("\n" + ttext(bc, "coach.history.plans", defaultHistoryPlans) + "\n")
+		for i, e := range plans {
+			kind, _ := e["kind"].(string)
+			label := ttext(bc, "coach.history.plan_new", defaultPlanNewKind)
+			if kind == "revision" {
+				label = ttext(bc, "coach.history.plan_rev", defaultPlanRevKind)
+			}
+			fmt.Fprintf(&b, "\n%d) %s — %s\n", i+1, historyDate(e), label)
+			if note, _ := e["note"].(string); strings.TrimSpace(note) != "" {
+				fmt.Fprintf(&b, "درخواست: %s\n", strings.TrimSpace(note))
+			}
+		}
+	}
+	for _, chunk := range splitMessage(strings.TrimSpace(b.String()), 3800) {
+		bc.Reply(chunk)
+	}
+	bc.ReplyKBD(ttext(bc, "coach.main", defaultMain), mainRows(bc))
+}
+
+func historyDate(e map[string]any) string {
+	s, _ := e["at"].(string)
+	if ts, err := time.Parse(time.RFC3339, s); err == nil {
+		return faDigitsStr(ts.Local().Format("2006/01/02 15:04"))
+	}
+	return "—"
+}
+
+// HandleAction serves the coach's inline buttons (payment verify / home).
+func (t *Template) HandleAction(bc *engine.BotContext, action string) bool {
+	switch action {
+	case "coach:home":
+		t.showMain(bc)
+		return true
+	case "coach:history":
+		t.showHistory(bc)
+		return true
+	case "coach:pay:verify":
+		t.verifyCoachPayment(bc)
+		return true
+	}
+	return false
+}
+
+func (t *Template) verifyCoachPayment(bc *engine.BotContext) {
+	svc := coachPaySvc(bc)
+	botID, ok := coachBotUUID(bc)
+	if svc == nil || !ok {
+		bc.Reply(ttext(bc, "coach.pay.unavailable", defaultPayUnavailable))
+		return
+	}
+	if err := svc.VerifyLatestPending(context.Background(), botID, bc.UserID); err != nil {
+		bc.Reply(ttext(bc, "coach.pay.not_verified", defaultPayNotVerified))
+		return
+	}
+	// Do not SaveState here: the credit was written by the payment service,
+	// and bc.State is a stale snapshot that would overwrite it.
+	bc.ReplyKBD(ttext(bc, "coach.pay.verified", defaultPayVerified), mainRows(bc))
+}
+
 func (t *Template) askRevision(bc *engine.BotContext) {
 	if plan, _ := stateData(bc)["plan"].(string); strings.TrimSpace(plan) == "" {
 		bc.ReplyKBD(ttext(bc, "coach.no.plan", defaultNoPlan), mainRows(bc))
 		return
 	}
 	setStep(bc, stepRevision)
-	bc.ReplyKBD(ttext(bc, "coach.ask.revision", defaultAskRevision), revisionRows)
+	msg := fill(ttext(bc, "coach.ask.revision", defaultAskRevision), "apply", labelApplyHistory)
+	bc.ReplyKBD(msg, revisionRowsFor(bc))
+}
+
+// revisionRowsFor adds the "apply saved history" button once the user has
+// uploaded at least one old program.
+func revisionRowsFor(bc *engine.BotContext) [][]string {
+	rows := [][]string{}
+	if len(prevPrograms(bc)) > 0 {
+		rows = append(rows, []string{labelApplyHistory})
+	}
+	rows = append(rows, []string{labelHistory}, []string{labelBack})
+	return rows
 }
 
 func (t *Template) retry(bc *engine.BotContext) {
@@ -1380,6 +1784,38 @@ func (t *Template) generate(bc *engine.BotContext, revision string, isRevision b
 	}
 
 	data := stateData(bc)
+
+	// --- quota gate -------------------------------------------------------
+	// refund restores the consumed counter when the model call fails, so a
+	// retry never charges the user twice for one plan/revision.
+	refund := func() {}
+	if isRevision {
+		if revisionsUsed(bc) >= revisionLimit(bc) {
+			delete(data, "pending")
+			delete(data, "revision")
+			bc.SaveState()
+			t.offerRevisionPurchase(bc)
+			return
+		}
+		addQuota(bc, "revisions_used", 1)
+		refund = func() { addQuota(bc, "revisions_used", -1) }
+	} else {
+		switch {
+		case freePlansLeft(bc) > 0:
+			addQuota(bc, "free_plans_used", 1)
+			refund = func() { addQuota(bc, "free_plans_used", -1) }
+		case quotaInt(bc, "plan_credits") > 0:
+			addQuota(bc, "plan_credits", -1)
+			refund = func() { addQuota(bc, "plan_credits", 1) }
+		default:
+			delete(data, "pending")
+			delete(data, "revision")
+			bc.SaveState()
+			t.offerPlanPurchase(bc)
+			return
+		}
+	}
+
 	if isRevision {
 		data["pending"] = "revise"
 		data["revision"] = strings.TrimSpace(revision)
@@ -1387,9 +1823,11 @@ func (t *Template) generate(bc *engine.BotContext, revision string, isRevision b
 		data["pending"] = "generate"
 		delete(data, "revision")
 	}
+	bc.SaveState()
 
 	client := coachLLM(bc)
 	if client == nil || !client.Enabled() {
+		refund()
 		setStep(bc, stepError)
 		bc.ReplyKBD(ttext(bc, "coach.llm.disabled", defaultLLMDisabled), errorRows)
 		return
@@ -1405,6 +1843,7 @@ func (t *Template) generate(bc *engine.BotContext, revision string, isRevision b
 	}})
 	if err != nil {
 		log.Printf("[coach] llm: %v", err)
+		refund()
 		setStep(bc, stepError)
 		bc.ReplyKBD(ttext(bc, "coach.llm.error", defaultLLMError), errorRows)
 		return
@@ -1412,14 +1851,32 @@ func (t *Template) generate(bc *engine.BotContext, revision string, isRevision b
 	plan := sanitizePlan(out)
 	if plan == "" {
 		log.Printf("[coach] llm returned an empty plan")
+		refund()
 		setStep(bc, stepError)
 		bc.ReplyKBD(ttext(bc, "coach.llm.error", defaultLLMError), errorRows)
 		return
 	}
 
 	data["plan"] = plan
+	if !isRevision {
+		// every new plan opens a fresh revision budget
+		quotasOf(bc)["revisions_used"] = 0
+	}
 	delete(data, "pending")
 	delete(data, "revision")
+
+	kind, note := "new", ""
+	if isRevision {
+		kind, note = "revision", strings.TrimSpace(revision)
+	}
+	appendPlanHistory(bc, kind, note, plan)
+	// lifetime counters for the admin panel (plan_history is capped)
+	if isRevision {
+		addQuota(bc, "total_revisions", 1)
+	} else {
+		addQuota(bc, "total_plans", 1)
+	}
+
 	setStep(bc, stepMain)
 	t.sendPlanChunks(bc, plan)
 	bc.ReplyKBD(ttext(bc, "coach.plan.ready", defaultPlanReady), mainRows(bc))

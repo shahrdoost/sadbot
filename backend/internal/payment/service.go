@@ -29,6 +29,12 @@ type CoinCreditor interface {
 	AddCoins(ctx context.Context, botID uuid.UUID, userID int64, n int) (int, error)
 }
 
+// CoachCreditor adds paid quota to a coach user: kind "plan" grants a new
+// plan, "revisions" grants n extra revisions. Returns the new total.
+type CoachCreditor interface {
+	AddCoachCredits(ctx context.Context, botID uuid.UUID, userID int64, kind string, n int) (int, error)
+}
+
 // Notifier tells the user their payment result via their bot.
 type Notifier interface {
 	NotifyUser(botID uuid.UUID, userID int64, text string)
@@ -37,13 +43,22 @@ type Notifier interface {
 const (
 	KindCoinPackage  = "coin_package"
 	KindSubscription = "subscription"
+	// Coach products (price is per item; Coins carries the number of credits).
+	KindCoachPlan      = "coach_plan"
+	KindCoachRevisions = "coach_revisions"
 )
+
+// IsCoachKind reports whether a payment kind belongs to the coach template.
+func IsCoachKind(kind string) bool {
+	return kind == KindCoachPlan || kind == KindCoachRevisions
+}
 
 // Service ties gateway + store + wallet together for both the bot UX and
 // the public callback / auto-verify sweeper.
 type Service struct {
 	store       PaymentStore
 	coins       CoinCreditor
+	coach       CoachCreditor
 	gateway     *Gateway
 	notifier    Notifier
 	callbackURL string
@@ -108,6 +123,9 @@ func (s *Service) SetOpsChannel(ops *OpsChannel, users UserLookup) {
 	s.users = users
 }
 
+// SetCoachCreditor wires the coach quota store (plan/revision credits).
+func (s *Service) SetCoachCreditor(c CoachCreditor) { s.coach = c }
+
 // deriveNotifyURL is where the gateway POSTs verified/failed events, so
 // settlement does not depend on the buyer's browser landing back on the
 // callback. It is the callback URL with /callback swapped for /gateway-hook.
@@ -158,6 +176,44 @@ func (s *Service) BuySubscription(ctx context.Context, botID uuid.UUID, userID i
 		Kind:        KindSubscription,
 		Gateway:     s.gateway.host,
 		Status:      "pending",
+	})
+	if err != nil {
+		return "", err
+	}
+	if s.gateway.DevAllowed(telegramID) {
+		return "dev://payment-success", s.fulfill(ctx, p.ID)
+	}
+	res, err := s.gateway.CreatePayment(ctx, p.ID.String(), priceTomans, s.callbackURL, s.notifyURL)
+	if err != nil {
+		_, _ = s.store.MarkFailed(ctx, p.ID, "failed")
+		return "", err
+	}
+	return res.PayURL, nil
+}
+
+// BuyCoachPlan creates a pending payment that grants one new coach plan.
+func (s *Service) BuyCoachPlan(ctx context.Context, botID uuid.UUID, userID int64, telegramID int64, priceTomans int64) (string, error) {
+	return s.buyCoach(ctx, botID, userID, telegramID, priceTomans, KindCoachPlan, 1)
+}
+
+// BuyCoachRevisions creates a pending payment that grants `packSize` extra
+// revisions to the user's current coach plan.
+func (s *Service) BuyCoachRevisions(ctx context.Context, botID uuid.UUID, userID int64, telegramID int64, priceTomans int64, packSize int) (string, error) {
+	if packSize <= 0 {
+		packSize = 10
+	}
+	return s.buyCoach(ctx, botID, userID, telegramID, priceTomans, KindCoachRevisions, packSize)
+}
+
+func (s *Service) buyCoach(ctx context.Context, botID uuid.UUID, userID int64, telegramID int64, priceTomans int64, kind string, credits int) (string, error) {
+	p, err := s.store.Create(ctx, &domain.Payment{
+		BotID:       botID,
+		UserID:      &userID,
+		AmountRials: priceTomans * 10,
+		Kind:        kind,
+		Gateway:     s.gateway.host,
+		Status:      "pending",
+		Coins:       credits,
 	})
 	if err != nil {
 		return "", err
@@ -241,8 +297,14 @@ func (s *Service) Hook(ctx context.Context, paymentID uuid.UUID, event string) e
 func (s *Service) reportFailure(ctx context.Context, p *domain.Payment, reason string, expired bool) {
 	if s.notifier != nil && p.UserID != nil {
 		text := "❌ پرداخت ناموفق بود.\nاز بخش خرید سکه دوباره اقدام کن."
+		if IsCoachKind(p.Kind) {
+			text = "❌ پرداخت ناموفق بود.\nاز دکمهٔ خرید دوباره اقدام کن."
+		}
 		if expired {
 			text = "⏰ مهلت پرداخت شما تمام شد.\nاز بخش خرید سکه دوباره اقدام کن."
+			if IsCoachKind(p.Kind) {
+				text = "⏰ مهلت پرداخت شما تمام شد.\nاز دکمهٔ خرید دوباره اقدام کن."
+			}
 		}
 		s.notifier.NotifyUser(p.BotID, *p.UserID, text)
 	}
@@ -282,6 +344,17 @@ func (s *Service) fulfill(ctx context.Context, paymentID uuid.UUID) error {
 		}
 	case KindSubscription:
 		_, err = s.store.ActivateSubscription(ctx, p.BotID, *p.UserID, p.ID, p.AmountRials, 30)
+	case KindCoachPlan, KindCoachRevisions:
+		if s.coach != nil {
+			creditKind, n := "plan", p.Coins
+			if p.Kind == KindCoachRevisions {
+				creditKind = "revisions"
+			}
+			if n <= 0 {
+				n = 1
+			}
+			_, err = s.coach.AddCoachCredits(ctx, p.BotID, *p.UserID, creditKind, n)
+		}
 	}
 	if err != nil {
 		log.Printf("[payment] fulfill %s kind=%s: %v", paymentID, p.Kind, err)
@@ -296,8 +369,13 @@ func (s *Service) fulfill(ctx context.Context, paymentID uuid.UUID) error {
 	}
 	if s.notifier != nil {
 		text := fmt.Sprintf("✅ پرداخت تایید شد!\n+%d سکه به حسابت اضافه شد.", p.Coins)
-		if p.Kind == KindSubscription {
+		switch p.Kind {
+		case KindSubscription:
 			text = "✅ اشتراک پریموم فعال شد!\nتا ۳۰ روز جستجوی رایگان و ۳۰٪ تخفیف خرید سکه داری."
+		case KindCoachPlan:
+			text = "✅ پرداخت تایید شد!\n۱ برنامهٔ جدید به سهمیه‌ات اضافه شد. برای ساخت، «📝 ساخت برنامه» را بزن."
+		case KindCoachRevisions:
+			text = fmt.Sprintf("✅ پرداخت تایید شد!\n%d اصلاح جدید به این برنامه اضافه شد. حالا می‌تونی «✏️ اصلاح برنامه» رو بزنی.", p.Coins)
 		}
 		s.notifier.NotifyUser(p.BotID, *p.UserID, text)
 	}

@@ -130,6 +130,7 @@ type Priced         interface { DefaultPrices() []byte }  // قیمت‌ها/ت�
 ```
 
 - **GameCreditor**: روتینگ اعتبار بر اساس `template_key` بات
+- **CoachCreditor**: خرید برنامه/بستهٔ اصلاح مربی (`coach_plan` / `coach_revisions`) → `AddCoachCredits` روی `state.data.quotas` با قفل ردیف
 - **Gateway**: سازگار Zibal، مبلغ تومان×۱۰ = ریال
 - **Sweeper**: auto-verify هر دقیقه + انقضای pending + انقضای اشتراک
 
@@ -162,9 +163,11 @@ type Priced         interface { DefaultPrices() []byte }  // قیمت‌ها/ت�
 ## مربی هوشمند (`internal/coach`)
 
 - پرسش‌نامهٔ ۱۱ مرحله‌ای: جنسیت، سن، قد، وزن، هدف، فعالیت روزانه، روزهای تمرین، تجهیزات، ورزش، سطح و سلامت
-- برای سطح متوسط/پیشرفته یک مرحلهٔ اضافه: دریافت عکس/PDF برنامهٔ قبلی و تحلیل آن با مدل بینایی‌دار
-- همهٔ پاسخ‌ها در `bot_end_users.state.data.profile`، خلاصهٔ برنامه‌های قبلی در `state.data.previous_programs` و آخرین برنامه در `state.data.plan` نگه‌داری می‌شود
+- برای سطح متوسط/پیشرفته یک مرحلهٔ اضافه: دریافت عکس/PDF برنامهٔ قبلی و تحلیل آن با مدل بینایی‌دار؛ همان مسیر در «اصلاح برنامه» و منوی اصلی هم فعال است
+- همهٔ پاسخ‌ها در `bot_end_users.state.data.profile`، تاریخچهٔ فایل‌ها در `previous_programs` (حداکثر ۱۰ مورد `{name,at,summary}`)، تاریخچهٔ برنامه‌ها در `plan_history` و آخرین برنامه در `state.data.plan` نگه‌داری می‌شود
+- سهمیه و پرداخت در `state.data.quotas`: ۲ برنامهٔ رایگان، سپس ۲۵۰٬۰۰۰ تومان برای هر برنامه؛ ۱۰ اصلاح رایگان per plan و بستهٔ ۱۰ اصلاح = ۱۵۰٬۰۰۰ تومان (`coach_plan` / `coach_revisions` در همان `payment.Service` و درگاه catroom)
 - تولید و اصلاح برنامه با `internal/llm` (OpenAI-compatible، env `LLM_*`) و پرامپت ایمنی‌محور؛ مدل مربی با `COACH_LLM_MODEL` جدا قابل تنظیم است
+- پنل ادمین اختصاصی: `GET /bots/{id}/coach/users`، `GET /bots/{id}/coach/users/{userID}` و `POST .../credits` (اعطای دستی برنامه/بستهٔ اصلاح) — داده‌ها از state همان کاربر خوانده می‌شوند
 - جزئیات: [COACH_TEMPLATE.md](./COACH_TEMPLATE.md)
 
 ## لایهٔ API (`internal/api`)

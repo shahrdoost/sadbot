@@ -57,6 +57,7 @@ import {
   type ContentSettingsPut,
 } from './botsApi'
 import { GameSettingsTab, GamePlayersTab, WithdrawalsTab } from './GameTabs'
+import { CoachUsersTab } from './CoachTabs'
 import { formatDateFa, formatRial, toFaDigits } from '../../lib/utils'
 import { useTgListAccountsQuery } from '../telegram/telegramApi'
 
@@ -100,6 +101,7 @@ const contentTabs: Array<{ key: Tab; label: string }> = [
 const coachTabs: Array<{ key: Tab; label: string }> = [
   { key: 'users', label: '👥 کاربران' },
   { key: 'activity', label: '📈 فعالیت' },
+  { key: 'payments', label: '💰 پرداخت‌ها' },
   { key: 'settings', label: '🎛 تنظیمات عددی' },
   { key: 'tickets', label: '📩 تیکت‌ها' },
   { key: 'broadcast', label: '📣 اعلان' },
@@ -158,6 +160,7 @@ export default function BotDetailPage() {
   const { bot, running } = botData
   const isContent = bot.template_key === 'content'
   const isDuel = bot.template_key === 'duel'
+  const isCoach = bot.template_key === 'coach'
   const isGame = ['bombland','duel','favaani','shlinks','whoseeme','faal','anonychat','tapearn'].includes(bot.template_key)
   const tabs = tabsFor(bot.template_key)
 
@@ -261,7 +264,8 @@ export default function BotDetailPage() {
       {isGame && tab === 'game' && <GameSettingsTab botId={id} templateKey={bot.template_key} />}
       {isGame && tab === 'players' && <GamePlayersTab templateKey={bot.template_key} />}
       {isDuel && tab === 'withdrawals' && <WithdrawalsTab botId={id} />}
-      {!isContent && !isGame && tab === 'users' && <UsersTab botId={id} />}
+      {isCoach && tab === 'users' && <CoachUsersTab botId={id} />}
+      {!isContent && !isGame && !isCoach && tab === 'users' && <UsersTab botId={id} />}
       {!isContent && !isGame && tab === 'chats' && <ChatsTab botId={id} />}
       {!isContent && !isGame && tab === 'health' && <HealthTab botId={id} />}
       {!isContent && !isGame && tab === 'settings' && <SettingsTab botId={id} />}
