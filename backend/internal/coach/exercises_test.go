@@ -3,8 +3,6 @@ package coach
 import (
 	"strings"
 	"testing"
-
-	"sadbot/internal/engine"
 )
 
 func TestExerciseDataLoads(t *testing.T) {
@@ -140,7 +138,7 @@ func TestExerciseImagesFallBackWithoutMainSection(t *testing.T) {
 	}
 }
 
-func TestImagesButtonSendsAlbum(t *testing.T) {
+func TestImagesButtonSendsOnePhotoPerMovement(t *testing.T) {
 	stub := &llmStub{reply: func(int, string) string {
 		return "🔥 برنامهٔ تست\n\nروز ۱: اسکات ۳×۱۰، پرس سینه دمبل ۳×۸"
 	}}
@@ -150,38 +148,34 @@ func TestImagesButtonSendsAlbum(t *testing.T) {
 	send(eng, sender, bot, labelImages)
 
 	sender.mu.Lock()
-	albums := make([][]engine.PhotoItem, len(sender.albums))
-	copy(albums, sender.albums)
+	photos := append([]recPhoto(nil), sender.photos...)
+	albums := len(sender.albums)
 	texts := make([]string, 0, len(sender.sent))
 	for _, m := range sender.sent {
 		texts = append(texts, m.Text)
 	}
 	sender.mu.Unlock()
-	if len(albums) == 0 {
-		t.Fatalf("no album sent for %q", labelImages)
+
+	if albums != 0 {
+		t.Errorf("sent %d albums, want individual photos", albums)
 	}
-	var joined strings.Builder
-	for _, it := range albums[0] {
-		joined.WriteString(it.Caption)
-		joined.WriteString("\n")
+	if len(photos) != 2 {
+		t.Fatalf("sent %d photos (%+v), want 2", len(photos), photos)
 	}
-	for _, want := range []string{"۱) اسکات", "۲) پرس سینه دمبل"} {
-		if !strings.Contains(joined.String(), want) {
-			t.Errorf("album captions missing %q: %s", want, joined.String())
+	if !strings.Contains(photos[0].Caption, "۱) اسکات") {
+		t.Errorf("first caption = %q, want numbered squat", photos[0].Caption)
+	}
+	if !strings.Contains(photos[1].Caption, "۲) پرس سینه دمبل") {
+		t.Errorf("second caption = %q, want numbered dumbbell press", photos[1].Caption)
+	}
+	for _, p := range photos {
+		if !strings.HasPrefix(p.URL, "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@") {
+			t.Errorf("photo URL = %q, want free-exercise-db CDN", p.URL)
 		}
 	}
-	var legend string
 	for _, text := range texts {
-		if strings.Contains(text, "حرکات ۱ تا ۲ از ۲") {
-			legend = text
-		}
-	}
-	if legend == "" {
-		t.Fatalf("no numbered legend sent, got texts: %v", texts)
-	}
-	for _, want := range []string{"۱) اسکات", "۲) پرس سینه دمبل"} {
-		if !strings.Contains(legend, want) {
-			t.Errorf("legend missing %q: %s", want, legend)
+		if strings.Contains(text, "حرکات ۱ تا") {
+			t.Errorf("legend list must not be sent, got %q", text)
 		}
 	}
 }

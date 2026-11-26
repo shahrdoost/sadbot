@@ -109,18 +109,19 @@ class D:
     async def ids(self):
         return {m.id async for m in self.c.iter_messages(self.e, limit=60)}
 
-    async def photos_since(self, before, wait=20.0):
+    async def photos_since(self, before, wait=60.0, settle=3.0):
+        # Individual photos arrive over several seconds. Keep collecting until
+        # no new photo has appeared for `settle` seconds.
         deadline = time.time() + wait
-        got = {}
+        got, last_new = {}, 0.0
         while time.time() < deadline:
-            msgs = [m async for m in self.c.iter_messages(self.e, limit=60)]
-            got = {m.id: m for m in msgs if not m.out and m.id not in before and m.photo}
-            if got:
-                await asyncio.sleep(3.0)
-                msgs = [m async for m in self.c.iter_messages(self.e, limit=60)]
-                got = {m.id: m for m in msgs if not m.out and m.id not in before and m.photo}
+            msgs = [m async for m in self.c.iter_messages(self.e, limit=80)]
+            cur = {m.id: m for m in msgs if not m.out and m.id not in before and m.photo}
+            if len(cur) > len(got):
+                got, last_new = cur, time.time()
+            elif got and last_new and time.time() - last_new >= settle:
                 break
-            await asyncio.sleep(2.0)
+            await asyncio.sleep(0.5)
         return list(got.values())
 
 
@@ -232,15 +233,15 @@ async def main():
     before_photos = await d.ids()
     r = await d.send("🖼 عکس حرکات", wait=30.0, want="تصاویر")
     rec("images-button", r, contains="تصاویر")
-    photos = await d.photos_since(before_photos, wait=25.0)
+    photos = await d.photos_since(before_photos)
     photos.sort(key=lambda m: m.id)
     caption = (photos[0].message or "").strip() if photos else ""
     caps = [(m.message or "").strip() for m in photos]
     texts = r.get("texts") or []
-    legend = any("حرکات ۱ تا" in t for t in texts)
-    numbered = bool(caps) and all(c[:1].isdigit() or c.startswith(tuple("۰۱۲۳۴۵۶۷۸۹")) for c in caps)
-    rec("exercise-images", {"ok": len(photos) >= 1 and legend and numbered,
-                            "texts": [f"{len(photos)} photos; legend={legend}; numbered={numbered}; first caption={caption[:80]!r}"]})
+    no_legend = not any("حرکات ۱ تا" in t for t in texts)
+    numbered = bool(caps) and all(c[:1] and c[:1].isdigit() for c in caps)
+    rec("exercise-images", {"ok": len(photos) >= 1 and no_legend and numbered,
+                            "texts": [f"{len(photos)} photos; no_legend={no_legend}; numbered={numbered}; first caption={caption[:80]!r}"]})
 
     # Free text after a plan must be treated as a revision request.
     r = await d.send("فشار خون دارم، حرکات سنگین رو کم کن", wait=120.0, want="برنامهٔ تمرینی")
