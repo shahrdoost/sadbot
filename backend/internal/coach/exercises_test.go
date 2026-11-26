@@ -150,6 +150,7 @@ func TestImagesButtonSendsOnePhotoPerMovement(t *testing.T) {
 	sender.mu.Lock()
 	photos := append([]recPhoto(nil), sender.photos...)
 	albums := len(sender.albums)
+	deleted := append([]int64(nil), sender.deleted...)
 	texts := make([]string, 0, len(sender.sent))
 	for _, m := range sender.sent {
 		texts = append(texts, m.Text)
@@ -176,6 +177,12 @@ func TestImagesButtonSendsOnePhotoPerMovement(t *testing.T) {
 	for _, text := range texts {
 		if strings.Contains(text, "حرکات ۱ تا") {
 			t.Errorf("legend list must not be sent, got %q", text)
+		}
+	}
+	// Replace-view must not delete the photos as the burst progresses.
+	for _, id := range deleted {
+		if id >= 2000 {
+			t.Errorf("photo message %d was deleted by view tracking", id)
 		}
 	}
 }

@@ -1783,7 +1783,11 @@ func (t *Template) showExerciseImages(bc *engine.BotContext) {
 		"n", faDigitsStr(strconv.Itoa(len(refs)))))
 	for i, r := range refs {
 		caption := fmt.Sprintf("%s) %s (%s)", faDigitsStr(strconv.Itoa(i+1)), r.FA, r.EN)
-		bc.SendPhotoKBD(bc.ChatID, r.URL, caption, nil)
+		// Untracked: the coach uses replace-view navigation, and tracked photos
+		// would delete each other (and the plan) as the burst progresses.
+		if bc.SendPhotoUntracked(bc.ChatID, r.URL, caption) == nil {
+			bc.Reply(caption)
+		}
 		// Space the photos out so Telegram doesn't turn them into a burst
 		// (or a 429 that would degrade them to text cards).
 		if i < len(refs)-1 {

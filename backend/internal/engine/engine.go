@@ -776,6 +776,23 @@ func (bc *BotContext) SendPhotoKBD(chatID int64, fileID, caption string, rows []
 	return msg
 }
 
+// SendPhotoUntracked sends a photo without replace-view tracking. Bursts of
+// photos (one per exercise) must not delete each other through viewDrop.
+func (bc *BotContext) SendPhotoUntracked(chatID int64, fileID, caption string) *telegram.Message {
+	ps, ok := bc.Sender.(PhotoSender)
+	if !ok || fileID == "" {
+		return nil
+	}
+	msg, err := ps.SendPhoto(context.Background(), chatID, fileID, caption, nil)
+	if err != nil {
+		log.Printf("[engine] send photo: %v", err)
+		return nil
+	}
+	_ = bc.events.Insert(context.Background(), bc.BotID, bc.UserID, domain.EventOutboundMessage,
+		&caption, mustMeta(map[string]any{"msg_id": msg.MessageID, "photo": true}))
+	return msg
+}
+
 // SendPhotoAlbum sends 2–10 photos in one media group. Senders without album
 // support fall back to single photos, then to text, so the user still gets
 // something. Returns the number of photos actually delivered.

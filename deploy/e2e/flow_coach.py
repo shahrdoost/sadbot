@@ -109,14 +109,16 @@ class D:
     async def ids(self):
         return {m.id async for m in self.c.iter_messages(self.e, limit=60)}
 
-    async def photos_since(self, before, wait=60.0, settle=3.0):
+    async def photos_since(self, before, wait=90.0, settle=5.0):
         # Individual photos arrive over several seconds. Keep collecting until
-        # no new photo has appeared for `settle` seconds.
+        # no new photo has appeared for `settle` seconds. Only ids newer than
+        # the click matter — a fixed history window would pick up old photos.
+        min_id = max(before) if before else 0
         deadline = time.time() + wait
         got, last_new = {}, 0.0
         while time.time() < deadline:
             msgs = [m async for m in self.c.iter_messages(self.e, limit=80)]
-            cur = {m.id: m for m in msgs if not m.out and m.id not in before and m.photo}
+            cur = {m.id: m for m in msgs if not m.out and m.id > min_id and m.photo}
             if len(cur) > len(got):
                 got, last_new = cur, time.time()
             elif got and last_new and time.time() - last_new >= settle:
