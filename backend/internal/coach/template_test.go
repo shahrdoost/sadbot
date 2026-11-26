@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"unicode/utf8"
 
 	"sadbot/internal/domain"
 	"sadbot/internal/engine"
@@ -959,5 +960,125 @@ func TestRevisionMediaThenTextWaitsForApply(t *testing.T) {
 	}
 	if got := quotaOf(t, users, "revisions_used"); got != 1 {
 		t.Fatalf("revisions_used = %d, want 1 after apply", got)
+	}
+}
+
+// --- prompt budget ---
+
+func promptContext(data map[string]any) *engine.BotContext {
+	return &engine.BotContext{State: map[string]any{"data": data}}
+}
+
+func historyData(summaries ...string) map[string]any {
+	list := make([]any, 0, len(summaries))
+	for i, s := range summaries {
+		list = append(list, map[string]any{
+			"name":    fmt.Sprintf("f%d", i+1),
+			"summary": s,
+		})
+	}
+	return map[string]any{
+		"profile":           map[string]any{},
+		"plan":              "برنامهٔ فعلی: اسکات ۳×۱۰",
+		"previous_programs": list,
+	}
+}
+
+func TestNewPlanPromptSendsOnlyNewestFourFiles(t *testing.T) {
+	data := historyData("خلاصه ۱", "خلاصه ۲", "خلاصه ۳", "خلاصه ۴", "خلاصه ۵", "خلاصه ۶")
+	got := buildPrompt(promptContext(data), "", false)
+
+	for _, absent := range []string{"خلاصه ۱", "خلاصه ۲"} {
+		if strings.Contains(got, absent) {
+			t.Errorf("new-plan prompt should drop old analysis %q:\n%s", absent, got)
+		}
+	}
+	for _, want := range []string{"خلاصه ۳", "خلاصه ۴", "خلاصه ۵", "خلاصه ۶"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("new-plan prompt missing newest analysis %q:\n%s", want, got)
+		}
+	}
+}
+
+func TestNewPlanPromptRespectsCharacterBudget(t *testing.T) {
+	long := strings.Repeat("تمرین سخت و منظم ", 400) // ≈6800 chars each
+	data := historyData(long, long, long, long)
+	got := buildPrompt(promptContext(data), "", false)
+
+	var prev strings.Builder
+	for _, s := range promptPrevious(promptContext(data), false) {
+		prev.WriteString(s)
+	}
+	if n := utf8.RuneCountInString(prev.String()); n > promptPrevBudget {
+		t.Fatalf("previous-programs context = %d runes, want <= %d", n, promptPrevBudget)
+	}
+	if len(promptPrevious(promptContext(data), false)) > promptPrevEntries {
+		t.Fatalf("too many analyses kept")
+	}
+	if !strings.Contains(got, "…") {
+		t.Fatalf("long analysis was not truncated:\n%s", got)
+	}
+}
+
+func TestRevisionPromptOnlySendsFilesAfterCurrentPlan(t *testing.T) {
+	data := historyData("خلاصه قدیمی", "خلاصه دوم")
+	data["plan_prev_count"] = 2
+
+	got := buildPrompt(promptContext(data), "کمرم درد می‌کند", true)
+	if strings.Contains(got, "خلاصه قدیمی") || strings.Contains(got, "خلاصه دوم") {
+		t.Fatalf("revision resent already-applied history:\n%s", got)
+	}
+	if strings.Contains(got, "برنامه‌های قبلی کاربر") || strings.Contains(got, "فایل‌های جدیدی") {
+		t.Fatalf("revision with no new files should omit the history block:\n%s", got)
+	}
+
+	// A file uploaded after the current plan is the only thing worth resending.
+	data["previous_programs"] = append(data["previous_programs"].([]any), map[string]any{
+		"name": "new.pdf", "summary": "فایل تازه: ددلیفت ۳×۵",
+	})
+	got = buildPrompt(promptContext(data), "کمرم درد می‌کند", true)
+	if !strings.Contains(got, "فایل تازه") {
+		t.Fatalf("revision missing newly uploaded file:\n%s", got)
+	}
+	if strings.Contains(got, "خلاصه قدیمی") || strings.Contains(got, "خلاصه دوم") {
+		t.Fatalf("revision resent old history:\n%s", got)
+	}
+}
+
+func TestCompactTextTruncates(t *testing.T) {
+	long := strings.Repeat("ا", promptPrevPerFile+50)
+	got := compactText(long, promptPrevPerFile)
+	if n := utf8.RuneCountInString(got); n > promptPrevPerFile+1 {
+		t.Fatalf("compacted length = %d, want <= %d", n, promptPrevPerFile+1)
+	}
+	if !strings.HasSuffix(got, "…") {
+		t.Fatalf("truncated text must end with an ellipsis")
+	}
+	short := compactText("  اسکات   ۳×۱۰\nپرس سینه ", 100)
+	if short != "اسکات ۳×۱۰ پرس سینه" {
+		t.Fatalf("compactText whitespace = %q", short)
+	}
+}
+
+func TestSuccessfulPlanSetsRevisionBaseline(t *testing.T) {
+	stub := &llmStub{reply: func(call int, body string) string {
+		if strings.Contains(body, "image_url") {
+			return "برنامهٔ قبلی: اسکات ۳×۱۰"
+		}
+		return "برنامهٔ جدید"
+	}}
+	eng, sender, users, bot := newFixture(t, stub)
+
+	onboard(t, eng, sender, bot, "ندارم")
+	if got := stateInt(promptContext(stateDataOf(t, users)), "plan_prev_count"); got != 0 {
+		t.Fatalf("baseline = %d, want 0 before any upload", got)
+	}
+
+	send(eng, sender, bot, labelEditPlan)
+	sendUpdate(eng, sender, bot, photoUpdate())
+	send(eng, sender, bot, labelApplyHistory)
+
+	if got := stateInt(promptContext(stateDataOf(t, users)), "plan_prev_count"); got != 1 {
+		t.Fatalf("baseline = %d, want 1 after the revision absorbed the file", got)
 	}
 }

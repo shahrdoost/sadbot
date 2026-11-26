@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"sadbot/internal/domain"
 	"sadbot/internal/engine"
@@ -449,6 +450,65 @@ func prevPrograms(bc *engine.BotContext) []string {
 	return out
 }
 
+// Prompt budget. The full analyses stay in storage for /history and the admin
+// panel; only a small slice is sent to the model, because every extra character
+// of old-program context is billed on every generation.
+const (
+	promptPrevEntries = 4    // newest analyses allowed into one prompt
+	promptPrevPerFile = 700  // characters kept per analysis
+	promptPrevBudget  = 3000 // total characters of previous-program context
+)
+
+// promptPrevious returns the compact summaries worth paying tokens for.
+// For a revision, the current plan already embodies the earlier history, so
+// only files uploaded after that plan (plan_prev_count baseline) are sent.
+func promptPrevious(bc *engine.BotContext, isRevision bool) []string {
+	all := prevPrograms(bc)
+	if isRevision {
+		base := stateInt(bc, "plan_prev_count")
+		if base < 0 || base > len(all) {
+			base = 0
+		}
+		all = all[base:]
+	}
+	if len(all) > promptPrevEntries {
+		all = all[len(all)-promptPrevEntries:]
+	}
+	out := make([]string, 0, len(all))
+	used := 0
+	for _, s := range all {
+		s = compactText(s, promptPrevPerFile)
+		if s == "" {
+			continue
+		}
+		n := utf8.RuneCountInString(s)
+		if used+n > promptPrevBudget {
+			if used > 0 {
+				break
+			}
+			s = compactText(s, promptPrevBudget)
+			n = utf8.RuneCountInString(s)
+		}
+		out = append(out, s)
+		used += n
+	}
+	return out
+}
+
+// compactText collapses whitespace and truncates to at most max runes. A
+// rune-based cap keeps the cost predictable for Persian text.
+func compactText(s string, max int) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if max <= 0 {
+		return s
+	}
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return strings.TrimSpace(string(r[:max])) + "…"
+}
+
 func addPrevProgram(bc *engine.BotContext, text string) {
 	addPrevProgramEntry(bc, "", text)
 }
@@ -521,6 +581,23 @@ func quotaInt(bc *engine.BotContext, key string) int {
 		return int(v)
 	case int:
 		return v
+	}
+	return 0
+}
+
+// stateInt reads an integer from state.data, tolerating the float64 that
+// JSON round-trips produce.
+func stateInt(bc *engine.BotContext, key string) int {
+	switch v := stateData(bc)[key].(type) {
+	case float64:
+		return int(v)
+	case int:
+		return v
+	case int64:
+		return int(v)
+	case json.Number:
+		n, _ := v.Int64()
+		return int(n)
 	}
 	return 0
 }
@@ -1015,7 +1092,7 @@ func (t *Template) resetOnboarding(bc *engine.BotContext) {
 	data := stateData(bc)
 	// Keep training history (previous_programs, plan_history) and paid quotas
 	// across a new plan; only the conversation progress resets.
-	for _, key := range []string{"profile", "plan", "revision", "pending", "editing", "programs_asked", "revision_note", "revision_media"} {
+	for _, key := range []string{"profile", "plan", "revision", "pending", "editing", "programs_asked", "revision_note", "revision_media", "plan_prev_count"} {
 		delete(data, key)
 	}
 	data["step"] = stepGender
@@ -1807,12 +1884,19 @@ func buildPrompt(bc *engine.BotContext, revision string, isRevision bool) string
 	fmt.Fprintf(&b, "- وضعیت سلامت و محدودیت‌ها: %s\n", pStr(p, "health"))
 	fmt.Fprintf(&b, "\nبرنامه باید برای %d روز طراحی شود و دقیقاً روی روزهای تمرین انتخابی کاربر (%d روز در هفته) تقسیم شود.\n", planDays, pInt(p, "days"))
 
-	if prev := prevPrograms(bc); len(prev) > 0 {
-		b.WriteString("\nبرنامه‌های قبلی کاربر (از روی عکس/PDF تحلیل شده):\n")
+	// Keep the prompt small: on a revision the current plan already contains
+	// the old history, so only files uploaded after that plan are sent again.
+	prev := promptPrevious(bc, isRevision)
+	if len(prev) > 0 {
+		if isRevision {
+			b.WriteString("\nفایل‌های جدیدی که بعد از برنامهٔ فعلی فرستاده شده:\n")
+		} else {
+			b.WriteString("\nبرنامه‌های قبلی کاربر (از روی عکس/PDF تحلیل شده):\n")
+		}
 		for i, item := range prev {
 			fmt.Fprintf(&b, "--- فایل %d ---\n%s\n", i+1, item)
 		}
-		b.WriteString("این سابقه را مبنای برنامهٔ جدید بگیر: نقاط قوتش را نگه دار، ضعف/عدم‌تعادل/جاافتاده‌ها را اصلاح کن و در یک خط بگو برنامه نسبت به قبل چه تفاوتی دارد. اگر محدودیت سلامت جدید با برنامهٔ قبلی تناقض داشت، ایمنی را مقدم بدار.\n")
+		b.WriteString("این سابقه را مبنا بگیر: نقاط قوت را نگه دار، ضعف/عدم‌تعادل را اصلاح کن و در یک خط تفاوت برنامه را بگو. اگر با محدودیت سلامت تناقض داشت، ایمنی مقدم است.\n")
 	}
 
 	if isRevision {
@@ -1911,6 +1995,9 @@ func (t *Template) generate(bc *engine.BotContext, revision string, isRevision b
 	}
 
 	data["plan"] = plan
+	// Baseline for the next revision: the new plan already reflects every
+	// analysed file up to this point, so later prompts only resend newer ones.
+	data["plan_prev_count"] = len(prevProgramEntries(bc))
 	if !isRevision {
 		// every new plan opens a fresh revision budget
 		quotasOf(bc)["revisions_used"] = 0

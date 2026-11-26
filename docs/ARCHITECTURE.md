@@ -167,6 +167,7 @@ type Priced         interface { DefaultPrices() []byte }  // قیمت‌ها/ت�
 - همهٔ پاسخ‌ها در `bot_end_users.state.data.profile`، تاریخچهٔ فایل‌ها در `previous_programs` (حداکثر ۱۰ مورد `{name,at,summary}`)، تاریخچهٔ برنامه‌ها در `plan_history` و آخرین برنامه در `state.data.plan` نگه‌داری می‌شود
 - سهمیه و پرداخت در `state.data.quotas`: ۲ برنامهٔ رایگان، سپس ۲۵۰٬۰۰۰ تومان برای هر برنامه؛ ۱۰ اصلاح رایگان per plan و بستهٔ ۱۰ اصلاح = ۱۵۰٬۰۰۰ تومان (`coach_plan` / `coach_revisions` در همان `payment.Service` و درگاه catroom)
 - تولید و اصلاح برنامه با `internal/llm` (OpenAI-compatible، env `LLM_*`) و پرامپت ایمنی‌محور؛ مدل مربی با `COACH_LLM_MODEL` جدا قابل تنظیم است
+- بودجهٔ context برای کاهش هزینه: در برنامهٔ جدید فقط ۴ تحلیل آخر (هرکدام ≤۷۰۰ کاراکتر، سقف ~۳۰۰۰) و در اصلاح فقط فایل‌های بعد از برنامهٔ فعلی (`plan_prev_count`) به مدل می‌رود؛ تاریخچهٔ کامل در state/پنل می‌ماند
 - پنل ادمین اختصاصی: `GET /bots/{id}/coach/users`، `GET /bots/{id}/coach/users/{userID}` و `POST .../credits` (اعطای دستی برنامه/بستهٔ اصلاح) — داده‌ها از state همان کاربر خوانده می‌شوند
 - جزئیات: [COACH_TEMPLATE.md](./COACH_TEMPLATE.md)
 
