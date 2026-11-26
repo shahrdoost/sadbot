@@ -9,7 +9,9 @@ package coach
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"regexp"
@@ -20,6 +22,8 @@ import (
 	"sadbot/internal/engine"
 	"sadbot/internal/llm"
 	"sadbot/internal/telegram"
+
+	"github.com/google/uuid"
 )
 
 type Template struct{}
@@ -39,6 +43,7 @@ const (
 	stepSport      = "sport"
 	stepSportOther = "sport_other"
 	stepLevel      = "level"
+	stepPrograms   = "programs"
 	stepHealth     = "health"
 	stepSummary    = "summary"
 	stepEdit       = "edit"
@@ -65,6 +70,8 @@ const (
 	labelRetry        = "🔄 تلاش دوباره"
 	labelNoHealth     = "✅ هیچ موردی ندارم"
 	labelOtherSport   = "✍️ سایر (تایپ کن)"
+	labelProgramsDone = "✅ تمام شد، ادامه بده"
+	labelProgramsSkip = "⏭ رد کن (برنامه‌ای ندارم)"
 )
 
 var genderRows = [][]string{{"👨 مرد", "👩 زن"}}
@@ -107,6 +114,13 @@ var levelRows = [][]string{
 	{"🟢 مبتدی"},
 	{"🟡 متوسط"},
 	{"🔴 پیشرفته"},
+}
+
+// programsRows is the media step keyboard: done or skip. Uploaded photos/PDFs
+// are handled by HandleMedia, not by a button.
+var programsRows = [][]string{
+	{labelProgramsDone},
+	{labelProgramsSkip},
 }
 
 var healthRows = [][]string{{labelNoHealth}}
@@ -169,7 +183,7 @@ func (t *Template) DefaultTexts() []byte {
 	return []byte(`{
 		"coach.welcome": "سلام 👋\nمن «مربی هوشمند من» هستم و برات یک برنامهٔ تمرینی اختصاصی می‌سازم.\n\nقبل از ساخت برنامه چند سؤال کوتاه می‌پرسم: مشخصات بدنی، هدف، سطح فعالیت، تجهیزات، ورزش و سطح تجربه. بعد همه رو به مدل هوش مصنوعی می‌فرستم و برنامه‌ات رو آماده می‌کنم.\n\nراهنما: /help",
 		"coach.main": "🏠 منوی اصلی\n\nاز دکمه‌های پایین انتخاب کن:",
-		"coach.help": "ℹ️ راهنمای مربی هوشمند\n\n۱) با /start پرسش‌ها رو شروع کن یا ادامه بده.\n۲) قد، وزن، جنسیت، سن، هدف، سطح فعالیت، روزهای تمرین و تجهیزاتت رو بگو.\n۳) ورزش و سطحت رو انتخاب کن (برای هر سطح مثال آورده شده).\n۴) برنامهٔ تمرینی اختصاصی‌ات ساخته می‌شه.\n\n✏️ اصلاح برنامه: بعد از ساخت برنامه، کافیه بنویسی چه چیزی باید عوض بشه؛ مثلاً «فشار خون دارم»، «زانو درد دارم» یا «فقط ۳ روز می‌تونم».\n\nدستورها: /start شروع، /plan برنامهٔ من، /revise اصلاح، /new برنامهٔ جدید، /menu منو\n\n⚠️ این برنامه جایگزین نظر پزشک نیست؛ اگر بیماری یا آسیب جدی داری، قبل از شروع با پزشک هماهنگ کن.",
+		"coach.help": "ℹ️ راهنمای مربی هوشمند\n\n۱) با /start پرسش‌ها رو شروع کن یا ادامه بده.\n۲) قد، وزن، جنسیت، سن، هدف، سطح فعالیت، روزهای تمرین و تجهیزاتت رو بگو.\n۳) ورزش و سطحت رو انتخاب کن (برای هر سطح مثال آورده شده).\n۴) اگر سطحت متوسط یا پیشرفته باشه، می‌تونی عکس یا PDF برنامه‌های قبلی‌ات رو بفرستی تا تحلیل بشن.\n۵) برنامهٔ تمرینی اختصاصی‌ات ساخته می‌شه.\n\n✏️ اصلاح برنامه: بعد از ساخت برنامه، کافیه بنویسی چه چیزی باید عوض بشه؛ مثلاً «فشار خون دارم»، «زانو درد دارم» یا «فقط ۳ روز می‌تونم».\n\nدستورها: /start شروع، /plan برنامهٔ من، /revise اصلاح، /new برنامهٔ جدید، /menu منو\n\n⚠️ این برنامه جایگزین نظر پزشک نیست؛ اگر بیماری یا آسیب جدی داری، قبل از شروع با پزشک هماهنگ کن.",
 		"coach.ask.gender": "۱ از ۱۱ — جنسیتت چیه؟",
 		"coach.ask.age": "۲ از ۱۱ — چند سالته؟\n\nمثال: ۲۸\n(عدد بین ۱۰ تا ۱۰۰)",
 		"coach.ask.height": "۳ از ۱۱ — قدت چند سانتی‌متره؟\n\nمثال: ۱۷۵\n(عدد بین ۱۰۰ تا ۲۵۰)",
@@ -180,9 +194,15 @@ func (t *Template) DefaultTexts() []byte {
 		"coach.ask.equipment": "۸ از ۱۱ — چه تجهیزاتی در دسترس داری؟",
 		"coach.ask.sport": "۹ از ۱۱ — چه ورزشی رو می‌خوای تمرین کنی؟\n\nمثال‌ها:\n• بدنسازی / فیتنس — عضله‌سازی و تناسب اندام\n• دویدن — از ۵ کیلومتر تا نیمه‌ماراتن\n• شنا — شنای آزاد، قورباغه یا کرال\n• ورزش رزمی — بوکس، کاراته، MMA\n• یوگا / پیلاتس — انعطاف و تعادل\n• کراس‌فیت — تمرین ترکیبی و شدید\n• فوتبال / ورزش تیمی — آمادگی برای مسابقه\n• دوچرخه‌سواری — جاده یا کوهستان\n\nیکی رو از دکمه‌ها انتخاب کن یا اسم ورزشت رو تایپ کن:",
 		"coach.ask.sport_other": "اسم ورزشت رو بنویس؛ مثلاً «تنیس» یا «طناب‌زنی»:",
+		"coach.ask.programs": "چون سطحت «{level}» هست، احتمالاً از قبل برنامهٔ تمرینی داشتی.\n\nاگر داری، عکس یا PDF برنامه‌های قبلی‌ات رو همین‌جا بفرست (تا ۵ فایل). من می‌خونم و تحلیل می‌کنم تا برنامهٔ جدید روی چیزی که جواب داده ساخته بشه و ضعف‌های قبلی تکرار نشه.\n\n📷 عکس یا 🖼 اسکرین‌شات یا 📄 PDF هر کدوم قبوله.\n\nوقتی فایل‌ها تموم شد «{done}» رو بزن. اگر برنامه‌ای نداری «{skip}» رو بزن.",
+		"coach.programs.received": "✅ فایل {n} دریافت و تحلیل شد.\n\n📄 تا حالا {count} فایل تحلیل شده. اگر فایل دیگه‌ای داری بفرست؛ وگرنه «{done}» رو بزن.",
+		"coach.programs.error": "⚠️ این فایل رو نتونستم تحلیل کنم. مطمئن شو عکس/PDF واضح و خواناست و دوباره بفرست، یا فعلاً «{done}» رو بزن.",
+		"coach.programs.limit": "📎 حداکثر ۵ فایل قبول می‌کنم. برای ادامه «{done}» رو بزن.",
+		"coach.programs.badtype": "📎 فقط عکس (JPG/PNG/WebP) یا PDF بفرست.",
+		"coach.programs.toobig": "📎 فایل خیلی بزرگه (حداکثر ۸ مگابایت). نسخهٔ سبک‌تر یا اسکرین‌شات بفرست.",
+		"coach.programs.wrongstep": "📎 الان فایل لازم نیست. اگر می‌خوای برنامهٔ قبلی‌ات تحلیل بشه، با /new اطلاعاتت رو از نو کامل کن. فعلاً از منوی پایین ادامه بده.",
 		"coach.ask.level": "۱۰ از ۱۱ — سطحت توی «{sport}» چیه؟\n\n🟢 مبتدی — تازه شروع کردی یا کمتر از ۳ ماه سابقه داری.\nمثال: هفته‌ای ۱ تا ۲ جلسه، حرکات پایه و استراحت بیشتر.\n\n🟡 متوسط — ۳ ماه تا ۲ سال سابقه داری و حرکات پایه رو بلدی.\nمثال: هفته‌ای ۳ تا ۴ جلسه با وزنه یا مسافت متوسط.\n\n🔴 پیشرفته — بیش از ۲ سال تمرین منظم و هدف عملکردی داری.\nمثال: هفته‌ای ۴ تا ۶ جلسه با شدت و حجم بالا.\n\nسطحت رو انتخاب کن:",
-		"coach.ask.health": "۱۱ از ۱۱ — وضعیت سلامتیت چطوره؟\n\nاگر بیماری، آسیب یا محدودیتی داری بنویس؛ مثلاً:\n• «فشار خون دارم»\n• «زانوی راستم آسیب دیده»\n• «دیسک کمر دارم»\n\nاگر هیچ موردی نداری، دکمهٔ «✅ هیچ موردی ندارم» رو بزن:",
-		"coach.summary": "📋 خلاصهٔ اطلاعات تو:\n\n👤 جنسیت: {gender}\n🎂 سن: {age} سال\n📏 قد: {height} سانتی‌متر\n⚖️ وزن: {weight} کیلوگرم\n🎯 هدف: {goal}\n🚶 سطح فعالیت: {activity}\n📅 روزهای تمرین: {days} روز در هفته\n🏋️ تجهیزات: {equipment}\n🏅 ورزش: {sport}\n📊 سطح: {level}\n🩺 سلامت: {health}\n\nهمه‌چیز درسته؟",
+		"coach.ask.health": "۱۱ از ۱۱ — وضعیت سلامتیت چطوره؟\n\nاگر بیماری، آسیب یا محدودیتی داری بنویس؛ مثلاً:\n• «فشار خون دارم»\n• «زانوی راستم آسیب دیده»\n• «دیسک کمر دارم»\n\nاگر هیچ موردی نداری، دکمهٔ «✅ هیچ موردی ندارم» رو بزن:",		"coach.summary": "📋 خلاصهٔ اطلاعات تو:\n\n👤 جنسیت: {gender}\n🎂 سن: {age} سال\n📏 قد: {height} سانتی‌متر\n⚖️ وزن: {weight} کیلوگرم\n🎯 هدف: {goal}\n🚶 سطح فعالیت: {activity}\n📅 روزهای تمرین: {days} روز در هفته\n🏋️ تجهیزات: {equipment}\n🏅 ورزش: {sport}\n📊 سطح: {level}\n📄 سابقهٔ برنامه: {prev}\n🩺 سلامت: {health}\n\nهمه‌چیز درسته؟",
 		"coach.ask.revision": "✏️ چه چیزی رو در برنامه تغییر بدم؟\n\nمی‌تونی مستقیم بنویسی؛ مثلاً:\n• «فشار خون دارم، حرکات سنگین رو کم کن»\n• «زانو درد دارم»\n• «فقط ۳ روز می‌تونم تمرین کنم»\n• «برنامه رو کوتاه‌تر و ساده‌تر کن»",
 		"coach.generating": "⏳ دارم برنامهٔ اختصاصی «{sport}» رو با اطلاعات تو می‌سازم...\n\nممکنه تا ۳۰ ثانیه طول بکشه. لطفاً صبر کن.",
 		"coach.llm.disabled": "⚠️ سرویس هوش مصنوعی الان تنظیم نشده و نمی‌تونم برنامه بسازم.\n\nبه مدیر بات اطلاع بده و بعد دوباره تلاش کن.",
@@ -236,6 +256,13 @@ var (
 	defaultAskEquipment  = textDefaults["coach.ask.equipment"]
 	defaultAskSport      = textDefaults["coach.ask.sport"]
 	defaultAskSportOther = textDefaults["coach.ask.sport_other"]
+	defaultAskPrograms   = textDefaults["coach.ask.programs"]
+	defaultProgReceived  = textDefaults["coach.programs.received"]
+	defaultProgError     = textDefaults["coach.programs.error"]
+	defaultProgLimit     = textDefaults["coach.programs.limit"]
+	defaultProgBadType   = textDefaults["coach.programs.badtype"]
+	defaultProgTooBig    = textDefaults["coach.programs.toobig"]
+	defaultProgWrongStep = textDefaults["coach.programs.wrongstep"]
 	defaultAskLevel      = textDefaults["coach.ask.level"]
 	defaultAskHealth     = textDefaults["coach.ask.health"]
 	defaultSummary       = textDefaults["coach.summary"]
@@ -316,6 +343,61 @@ func isEditing(bc *engine.BotContext) bool {
 func setEditing(bc *engine.BotContext, v bool) {
 	stateData(bc)["editing"] = v
 	bc.SaveState()
+}
+
+// --- previous programs (photos / PDFs) ---
+
+const (
+	maxProgramFiles = 5
+	maxProgramBytes = 8 << 20 // Telegram bot downloads are capped at 10MB
+)
+
+func needsPrograms(level string) bool {
+	return level == "متوسط" || level == "پیشرفته"
+}
+
+// prevPrograms returns the analysed summaries of the files the user sent.
+// State round-trips through JSON, so the slice may be []string or []any.
+func prevPrograms(bc *engine.BotContext) []string {
+	switch v := stateData(bc)["previous_programs"].(type) {
+	case []string:
+		return v
+	case []any:
+		out := make([]string, 0, len(v))
+		for _, item := range v {
+			if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+func addPrevProgram(bc *engine.BotContext, text string) {
+	list := append(prevPrograms(bc), text)
+	stateData(bc)["previous_programs"] = list
+	bc.SaveState()
+}
+
+func programsAsked(bc *engine.BotContext) bool {
+	b, _ := stateData(bc)["programs_asked"].(bool)
+	return b
+}
+
+func setProgramsAsked(bc *engine.BotContext, v bool) {
+	stateData(bc)["programs_asked"] = v
+	bc.SaveState()
+}
+
+// coachLLM prefers the coach-specific client (a stronger model) and falls back
+// to the shared one so tests and older deploys keep working.
+func coachLLM(bc *engine.BotContext) *llm.Client {
+	if c, ok := bc.Data["coach_llm"].(*llm.Client); ok && c != nil {
+		return c
+	}
+	c, _ := bc.Data["llm"].(*llm.Client)
+	return c
 }
 
 func pStr(p map[string]any, key string) string {
@@ -587,6 +669,16 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 		}
 		t.answer(bc, "level", v)
 
+	case stepPrograms:
+		switch text {
+		case labelProgramsDone, labelProgramsSkip, "ندارم", "رد", "رد کن", "برنامه ندارم", "برنامه‌ای ندارم":
+			t.finishPrograms(bc)
+		default:
+			// Text at this step is not a program; ask for the file again
+			// instead of silently using it as a health answer.
+			t.promptPrograms(bc)
+		}
+
 	case stepHealth:
 		v, ok := parseHealth(text)
 		if !ok {
@@ -629,7 +721,7 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 
 func (t *Template) resetOnboarding(bc *engine.BotContext) {
 	data := stateData(bc)
-	for _, key := range []string{"profile", "plan", "revision", "pending", "editing"} {
+	for _, key := range []string{"profile", "plan", "revision", "pending", "editing", "previous_programs", "programs_asked"} {
 		delete(data, key)
 	}
 	data["step"] = stepGender
@@ -715,6 +807,8 @@ func (t *Template) prompt(bc *engine.BotContext, step string) {
 	case stepLevel:
 		bc.ReplyKBD(fill(ttext(bc, "coach.ask.level", defaultAskLevel),
 			"sport", pStr(profileOf(bc), "sport")), levelRows)
+	case stepPrograms:
+		t.promptPrograms(bc)
 	case stepHealth:
 		bc.ReplyKBD(ttext(bc, "coach.ask.health", defaultAskHealth), healthRows)
 	case stepSummary:
@@ -728,13 +822,215 @@ func (t *Template) prompt(bc *engine.BotContext, step string) {
 	}
 }
 
+// faDigits renders a small integer with Persian digits (user-facing counts).
+func faDigits(n int) string {
+	digits := []rune("۰۱۲۳۴۵۶۷۸۹")
+	s := strconv.Itoa(n)
+	var b strings.Builder
+	for _, r := range s {
+		if r >= '0' && r <= '9' {
+			b.WriteRune(digits[r-'0'])
+		} else {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// promptPrograms asks for old programs; files arrive through HandleMedia.
+func (t *Template) promptPrograms(bc *engine.BotContext) {
+	setStep(bc, stepPrograms)
+	msg := fill(ttext(bc, "coach.ask.programs", defaultAskPrograms),
+		"level", pStr(profileOf(bc), "level"),
+		"done", labelProgramsDone,
+		"skip", labelProgramsSkip)
+	bc.ReplyKBD(msg, programsRows)
+}
+
+// finishPrograms leaves the media step: health is next during onboarding,
+// the summary when the user is only fixing a field.
+func (t *Template) finishPrograms(bc *engine.BotContext) {
+	if pStr(profileOf(bc), "health") == "" {
+		setStep(bc, stepHealth)
+		t.prompt(bc, stepHealth)
+		return
+	}
+	t.showSummary(bc)
+}
+
+// mediaOf extracts the file identity from a Telegram photo/document message.
+func mediaOf(msg *telegram.Message) (fileID, name, mime string, size int64, ok bool) {
+	if id := msg.PhotoFileID(); id != "" {
+		// Telegram always re-encodes photos as JPEG.
+		return id, "photo.jpg", "image/jpeg", 0, true
+	}
+	if len(msg.Document) == 0 {
+		return "", "", "", 0, false
+	}
+	var doc struct {
+		FileID   string `json:"file_id"`
+		FileName string `json:"file_name"`
+		MimeType string `json:"mime_type"`
+		FileSize int64  `json:"file_size"`
+	}
+	if err := json.Unmarshal(msg.Document, &doc); err != nil || doc.FileID == "" {
+		return "", "", "", 0, false
+	}
+	mime = strings.ToLower(strings.TrimSpace(doc.MimeType))
+	if i := strings.Index(mime, ";"); i > 0 {
+		mime = strings.TrimSpace(mime[:i])
+	}
+	name = doc.FileName
+	if name == "" {
+		switch mime {
+		case "application/pdf":
+			name = "previous_plan.pdf"
+		default:
+			name = "previous_plan"
+		}
+	}
+	return doc.FileID, name, mime, doc.FileSize, true
+}
+
+func programMimeOK(mime string) bool {
+	switch mime {
+	case "application/pdf", "image/jpeg", "image/png", "image/webp":
+		return true
+	}
+	return false
+}
+
+// HandleMedia consumes photos/PDFs of old workout programs and stores a model
+// summary of each so the final plan can build on the user's real history.
+func (t *Template) HandleMedia(bc *engine.BotContext, msg *telegram.Message) bool {
+	if !enabled(bc) {
+		bc.Reply(ttext(bc, "coach.disabled", "این بات فعلاً غیرفعاله."))
+		return true
+	}
+	if stepOf(bc) != stepPrograms {
+		bc.ReplyKBD(ttext(bc, "coach.programs.wrongstep", defaultProgWrongStep), mainRows(bc))
+		return true
+	}
+	fileID, name, mime, size, ok := mediaOf(msg)
+	if !ok || !programMimeOK(mime) {
+		bc.ReplyKBD(ttext(bc, "coach.programs.badtype", defaultProgBadType), programsRows)
+		return true
+	}
+	if size > maxProgramBytes {
+		bc.ReplyKBD(ttext(bc, "coach.programs.toobig", defaultProgTooBig), programsRows)
+		return true
+	}
+	if len(prevPrograms(bc)) >= maxProgramFiles {
+		bc.ReplyKBD(fill(ttext(bc, "coach.programs.limit", defaultProgLimit),
+			"done", labelProgramsDone), programsRows)
+		return true
+	}
+	fetch, _ := bc.Data["fileFetcher"].(engine.FileFetcher)
+	if fetch == nil {
+		log.Printf("[coach] no fileFetcher injected; cannot read %s", name)
+		bc.ReplyKBD(fill(ttext(bc, "coach.programs.error", defaultProgError),
+			"done", labelProgramsDone), programsRows)
+		return true
+	}
+	botID, err := uuid.Parse(bc.BotID)
+	if err != nil {
+		log.Printf("[coach] bad bot id: %v", err)
+		return true
+	}
+	data, ctype, err := fetch(context.Background(), botID, bc.Platform, fileID)
+	if err != nil {
+		log.Printf("[coach] download %s: %v", name, err)
+		bc.ReplyKBD(fill(ttext(bc, "coach.programs.error", defaultProgError),
+			"done", labelProgramsDone), programsRows)
+		return true
+	}
+	if mime == "" {
+		mime = ctype
+	}
+	summary, err := t.analyzeProgram(bc, data, mime, name)
+	if err != nil {
+		log.Printf("[coach] analyze %s: %v", name, err)
+		bc.ReplyKBD(fill(ttext(bc, "coach.programs.error", defaultProgError),
+			"done", labelProgramsDone), programsRows)
+		return true
+	}
+	addPrevProgram(bc, summary)
+	bc.ReplyKBD(fill(ttext(bc, "coach.programs.received", defaultProgReceived),
+		"n", name,
+		"count", faDigits(len(prevPrograms(bc))),
+		"done", labelProgramsDone), programsRows)
+	return true
+}
+
+const extractProgramPrompt = `تو دستیار یک مربی ورزشی حرفه‌ای هستی. کاربر عکس یا PDF برنامهٔ تمرینی قبلی‌اش را فرستاده است.
+وظیفه: فقط اطلاعات همین برنامه را از فایل استخراج کن؛ چیزی از خودت اضافه نکن.
+
+خروجی فارسی و کوتاه (حداکثر ۱۲۰۰ کاراکتر) با این ساختار:
+• نام/نوع برنامه و تعداد روز در هفته
+• تقسیم روزها (مثلاً سینه/پشت/پا) و حرکات هر روز با ست/تکرار/وزنه اگر خوانا بود
+• سطح شدت و مدت اجرا اگر مشخص است
+• آسیب‌ها، محدودیت‌ها یا یادداشت‌های مربی
+
+اگر فایل خوانا نیست یا برنامهٔ تمرینی نیست، فقط بنویس: «فایل خوانا نبود».
+هیچ تشخیص یا توصیهٔ پزشکی نده و عددی از خودت نساز.`
+
+// analyzeProgram sends one uploaded file to the model and returns its compact
+// summary. Images go as image_url, PDFs as the OpenRouter file block (Claude
+// reads them natively).
+func (t *Template) analyzeProgram(bc *engine.BotContext, data []byte, mime, name string) (string, error) {
+	client := coachLLM(bc)
+	if client == nil || !client.Enabled() {
+		return "", errors.New("llm not configured")
+	}
+	b64 := base64.StdEncoding.EncodeToString(data)
+	var part llm.Part
+	if mime == "application/pdf" {
+		part = llm.Part{Type: "file", File: &llm.FileData{
+			Filename: name,
+			FileData: "data:application/pdf;base64," + b64,
+		}}
+	} else {
+		part = llm.Part{Type: "image_url", ImageURL: &llm.ImageURL{
+			URL: "data:" + mime + ";base64," + b64,
+		}}
+	}
+	out, err := client.Chat(context.Background(), extractProgramPrompt, []llm.Message{{
+		Role:  "user",
+		Parts: []llm.Part{{Type: "text", Text: "این برنامهٔ تمرینی قبلی من است."}, part},
+	}})
+	if err != nil {
+		return "", err
+	}
+	out = strings.TrimSpace(sanitizePlan(out))
+	if out == "" {
+		return "", errors.New("empty extraction")
+	}
+	if r := []rune(out); len(r) > 1500 {
+		out = string(r[:1500])
+	}
+	return out, nil
+}
+
 // answer stores a field and advances (or returns to the summary while editing).
 func (t *Template) answer(bc *engine.BotContext, key string, value any) {
 	setField(bc, key, value)
 	step := fieldStep(key)
+	// Intermediate/advanced users almost always have an old program; ask for a
+	// photo/PDF once so the new plan can build on what already worked.
+	wantsPrograms := key == "level" && needsPrograms(fmt.Sprint(value)) && !programsAsked(bc)
 	if isEditing(bc) {
+		if wantsPrograms {
+			setProgramsAsked(bc, true)
+			t.promptPrograms(bc)
+			return
+		}
 		setEditing(bc, false)
 		t.showSummary(bc)
+		return
+	}
+	if wantsPrograms {
+		setProgramsAsked(bc, true)
+		t.promptPrograms(bc)
 		return
 	}
 	next := nextStep(step)
@@ -808,6 +1104,10 @@ func (t *Template) showSummary(bc *engine.BotContext) {
 	setEditing(bc, false)
 	setStep(bc, stepSummary)
 	p := profileOf(bc)
+	prev := "—"
+	if n := len(prevPrograms(bc)); n > 0 {
+		prev = fmt.Sprintf("%s فایل تحلیل شد", faDigits(n))
+	}
 	msg := fill(ttext(bc, "coach.summary", defaultSummary),
 		"gender", pStr(p, "gender"),
 		"age", strconv.Itoa(pInt(p, "age")),
@@ -819,6 +1119,7 @@ func (t *Template) showSummary(bc *engine.BotContext) {
 		"equipment", pStr(p, "equipment"),
 		"sport", pStr(p, "sport"),
 		"level", pStr(p, "level"),
+		"prev", prev,
 		"health", pStr(p, "health"))
 	bc.ReplyKBD(msg, summaryRows)
 }
@@ -963,6 +1264,7 @@ const systemPrompt = `تو یک مربی ورزشی حرفه‌ای و فارس�
 - اگر کاربر بیماری، آسیب یا محدودیت دارد، حرکات پرخطر را حذف یا با گزینهٔ ایمن‌تر جایگزین کن و صریح بگو که قبل از شروع با پزشک هماهنگ کند.
 - هیچ‌وقت تشخیص پزشکی نده و هیچ دارو یا درمانی تجویز نکن.
 - اگر تجهیزات کاربر محدود است، جایگزین‌های بدون تجهیزات بده.
+- اگر «برنامه‌های قبلی کاربر» در ورودی هست، آن‌ها را جدی بگیر: ساختار و حرکاتی که جواب داده را حفظ کن، ضعف‌ها و عدم‌تعادل‌ها را اصلاح کن و برنامه را روی همان سابقه بساز. چیزی که در فایل نبوده را به کاربر نسبت نده.
 - پاسخ را فارسی روان و متنی بنویس؛ از جدول مارک‌داون استفاده نکن. از خط جدید، بولت ساده (•) و ایموجی کم استفاده کن.
 - برنامه حداکثر حدود ۳۵۰۰ کاراکتر باشد تا در تلگرام جا شود.
 - اگر کاربر درخواست اصلاح داده، کل برنامه را با اعمال آن اصلاح از نو بنویس و در یک خط کوتاه بگو چه چیزی عوض شد.
@@ -987,6 +1289,14 @@ func buildPrompt(bc *engine.BotContext, revision string, isRevision bool) string
 	fmt.Fprintf(&b, "- سطح تجربه: %s\n", pStr(p, "level"))
 	fmt.Fprintf(&b, "- وضعیت سلامت و محدودیت‌ها: %s\n", pStr(p, "health"))
 	fmt.Fprintf(&b, "\nبرنامه باید برای %d روز طراحی شود و دقیقاً روی روزهای تمرین انتخابی کاربر (%d روز در هفته) تقسیم شود.\n", planDays, pInt(p, "days"))
+
+	if prev := prevPrograms(bc); len(prev) > 0 {
+		b.WriteString("\nبرنامه‌های قبلی کاربر (از روی عکس/PDF تحلیل شده):\n")
+		for i, item := range prev {
+			fmt.Fprintf(&b, "--- فایل %d ---\n%s\n", i+1, item)
+		}
+		b.WriteString("این سابقه را مبنای برنامهٔ جدید بگیر: نقاط قوتش را نگه دار، ضعف/عدم‌تعادل/جاافتاده‌ها را اصلاح کن و در یک خط بگو برنامه نسبت به قبل چه تفاوتی دارد. اگر محدودیت سلامت جدید با برنامهٔ قبلی تناقض داشت، ایمنی را مقدم بدار.\n")
+	}
 
 	if isRevision {
 		b.WriteString("\nبرنامهٔ فعلی:\n")
@@ -1016,7 +1326,7 @@ func (t *Template) generate(bc *engine.BotContext, revision string, isRevision b
 		delete(data, "revision")
 	}
 
-	client, _ := bc.Data["llm"].(*llm.Client)
+	client := coachLLM(bc)
 	if client == nil || !client.Enabled() {
 		setStep(bc, stepError)
 		bc.ReplyKBD(ttext(bc, "coach.llm.disabled", defaultLLMDisabled), errorRows)

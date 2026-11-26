@@ -9,6 +9,7 @@ The LLM calls can take a while, so the confirm/revision steps wait up to
 120 seconds each. Nothing is written to the database by the test itself.
 """
 import asyncio
+import io
 import os
 import shutil
 import sys
@@ -88,6 +89,12 @@ class D:
         await self.c.send_message(self.e, text)
         return await self._collect(before, wait, want)
 
+    async def file(self, data, name, caption="", wait=150.0):
+        before = await self.snap()
+        await self.c.send_file(self.e, io.BytesIO(data), file_name=name,
+                               force_document=True, caption=caption)
+        return await self._collect(before, wait)
+
     def labels(self):
         out = []
         if self.mk:
@@ -95,6 +102,31 @@ class D:
                 for b in row.buttons:
                     out.append((getattr(b, "text", "") or "").strip())
         return out
+
+
+def make_pdf(lines):
+    """Tiny one-page PDF with Helvetica text (for the programs upload test)."""
+    content = "BT /F1 12 Tf 50 760 Td 14 TL " + " ".join(
+        "(%s) Tj T*" % l.replace("(", "\\(").replace(")", "\\)") for l in lines
+    ) + " ET"
+    objs = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        ("<< /Length %d >>\nstream\n%s\nendstream" % (len(content), content)).encode(),
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for i, o in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += ("%d 0 obj\n" % i).encode() + o + b"\nendobj\n"
+    xref = len(out)
+    out += ("xref\n0 %d\n" % (len(objs) + 1)).encode() + b"0000000000 65535 f \n"
+    for off in offsets:
+        out += ("%010d 00000 n \n" % off).encode()
+    out += ("trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)).encode()
+    return bytes(out)
 
 
 def rec(name, resp, expect=1, contains=None):
@@ -133,11 +165,31 @@ async def main():
         ("equipment", "🏋️ باشگاه کامل"),
         ("sport", "🏋️ بدنسازی / فیتنس"),
         ("level", "🟡 متوسط"),
-        ("health", "ندارم"),
     ]
     for name, text in answers:
         r = await d.send(text, wait=25.0)
         rec(f"answer:{name}", r)
+
+    # Intermediate users must be asked for their old program (photo/PDF).
+    if "عکس یا PDF" not in "\n".join(r.get("texts") or []):
+        rec("programs-prompt", {"ok": False, "texts": [str(r.get("texts"))]})
+    else:
+        rec("programs-prompt", {"ok": True, "texts": ["prompt ok"]})
+
+    pdf = make_pdf([
+        "Previous program - Week 1",
+        "Day 1: Squat 3x10, Bench press 3x8, Plank 3x40s",
+        "Day 2: Deadlift 3x5, Pull-ups 3x6",
+        "Day 3: Running 5km easy",
+    ])
+    r = await d.file(pdf, "previous_plan.pdf", caption="برنامه قبلی من")
+    rec("program-file-analyzed", r, contains="دریافت و تحلیل شد")
+
+    r = await d.send("✅ تمام شد، ادامه بده", wait=25.0)
+    rec("programs-done", r, contains="۱۱ از ۱۱")
+
+    r = await d.send("ندارم", wait=25.0)
+    rec("answer:health", r)
 
     # Summary screen.
     summary_labels = d.labels()

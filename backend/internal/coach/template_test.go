@@ -183,6 +183,9 @@ func newFixture(t *testing.T, stub *llmStub) (*engine.Engine, *recSender, *memUs
 	users := newMemUsers()
 	eng := engine.New(reg, users, memEvents{}, memConfigs{})
 	eng.SetData("llm", llm.NewFromEnv())
+	eng.SetData("fileFetcher", engine.FileFetcher(func(_ context.Context, _ uuid.UUID, _, _ string) ([]byte, string, error) {
+		return []byte("%PDF-1.4 test"), "application/pdf", nil
+	}))
 	bot := &domain.Bot{ID: uuid.New(), TemplateKey: domain.TemplateCoach}
 	return eng, &recSender{}, users, bot
 }
@@ -203,6 +206,37 @@ func send(eng *engine.Engine, sender *recSender, bot *domain.Bot, text string) {
 	eng.HandleUpdate(context.Background(), "telegram", bot, sender, msgUpdate(text))
 }
 
+func photoUpdate() *telegram.Update {
+	return &telegram.Update{
+		UpdateID: 3,
+		Message: &telegram.Message{
+			MessageID: 101,
+			Photo:     []telegram.PhotoSize{{FileID: "photo-1", Width: 800, Height: 600}},
+			Chat:      telegram.Chat{ID: 500, Type: "private"},
+			From:      &telegram.User{ID: 700, FirstName: "کاربر"},
+		},
+	}
+}
+
+func documentUpdate(fileID, name, mime string, size int64) *telegram.Update {
+	doc, _ := json.Marshal(map[string]any{
+		"file_id": fileID, "file_name": name, "mime_type": mime, "file_size": size,
+	})
+	return &telegram.Update{
+		UpdateID: 4,
+		Message: &telegram.Message{
+			MessageID: 102,
+			Document:  doc,
+			Chat:      telegram.Chat{ID: 500, Type: "private"},
+			From:      &telegram.User{ID: 700, FirstName: "کاربر"},
+		},
+	}
+}
+
+func sendUpdate(eng *engine.Engine, sender *recSender, bot *domain.Bot, upd *telegram.Update) {
+	eng.HandleUpdate(context.Background(), "telegram", bot, sender, upd)
+}
+
 func onboard(t *testing.T, eng *engine.Engine, sender *recSender, bot *domain.Bot, health string) {
 	t.Helper()
 	send(eng, sender, bot, "/start")
@@ -216,6 +250,7 @@ func onboard(t *testing.T, eng *engine.Engine, sender *recSender, bot *domain.Bo
 	send(eng, sender, bot, "🏋️ باشگاه کامل")
 	send(eng, sender, bot, "🏋️ بدنسازی / فیتنس")
 	send(eng, sender, bot, "🟡 متوسط")
+	send(eng, sender, bot, labelProgramsDone)
 	send(eng, sender, bot, health)
 	send(eng, sender, bot, labelConfirm)
 }
@@ -378,6 +413,7 @@ func TestEditProfileFieldReturnsToSummary(t *testing.T) {
 	send(eng, sender, bot, "🏋️ باشگاه کامل")
 	send(eng, sender, bot, "🏋️ بدنسازی / فیتنس")
 	send(eng, sender, bot, "🟡 متوسط")
+	send(eng, sender, bot, labelProgramsDone)
 	send(eng, sender, bot, "ندارم")
 
 	send(eng, sender, bot, labelEditProfile)
@@ -393,6 +429,132 @@ func TestEditProfileFieldReturnsToSummary(t *testing.T) {
 	}
 	if stub.callCount() != 0 {
 		t.Fatalf("llm should not be called before confirmation")
+	}
+}
+
+// answerUntilLevel walks the onboarding up to the level question.
+func answerUntilLevel(t *testing.T, eng *engine.Engine, sender *recSender, bot *domain.Bot, level string) {
+	t.Helper()
+	send(eng, sender, bot, "/start")
+	send(eng, sender, bot, "👨 مرد")
+	send(eng, sender, bot, "۲۸")
+	send(eng, sender, bot, "۱۷۵")
+	send(eng, sender, bot, "۷۲.۵")
+	send(eng, sender, bot, "💪 عضله‌سازی")
+	send(eng, sender, bot, "🏃 فعال (ورزش ۳ بار در هفته)")
+	send(eng, sender, bot, "۴ روز")
+	send(eng, sender, bot, "🏋️ باشگاه کامل")
+	send(eng, sender, bot, "🏋️ بدنسازی / فیتنس")
+	send(eng, sender, bot, level)
+}
+
+func TestIntermediateAsksForPreviousPrograms(t *testing.T) {
+	stub := &llmStub{}
+	eng, sender, users, bot := newFixture(t, stub)
+
+	answerUntilLevel(t, eng, sender, bot, "🟡 متوسط")
+
+	if !strings.Contains(sender.last().Text, "عکس یا PDF") {
+		t.Fatalf("programs prompt = %q", sender.last().Text)
+	}
+	if got := stateDataOf(t, users)["step"]; got != stepPrograms {
+		t.Fatalf("step = %v, want %s", got, stepPrograms)
+	}
+	if !programsAsked(&engine.BotContext{State: map[string]any{"data": stateDataOf(t, users)}}) {
+		t.Fatalf("programs_asked not stored")
+	}
+	if stub.callCount() != 0 {
+		t.Fatalf("llm should not be called before a file/plan")
+	}
+}
+
+func TestBeginnerSkipsProgramsStep(t *testing.T) {
+	stub := &llmStub{}
+	eng, sender, users, bot := newFixture(t, stub)
+
+	answerUntilLevel(t, eng, sender, bot, "🟢 مبتدی")
+
+	if got := stateDataOf(t, users)["step"]; got != stepHealth {
+		t.Fatalf("step = %v, want %s", got, stepHealth)
+	}
+	if strings.Contains(sender.last().Text, "عکس یا PDF") {
+		t.Fatalf("beginner should not be asked for old programs: %q", sender.last().Text)
+	}
+}
+
+func TestProgramFileIsAnalyzedAndUsedInPlan(t *testing.T) {
+	stub := &llmStub{reply: func(call int, body string) string {
+		if strings.Contains(body, "image_url") || strings.Contains(body, "file_data") {
+			return "برنامهٔ قبلی: اسکات ۳×۱۰، پرس سینه ۳×۸، ددلیفت ۳×۵"
+		}
+		return "برنامهٔ جدید: اسکات ۴×۸ با تمرکز روی فرم"
+	}}
+	eng, sender, users, bot := newFixture(t, stub)
+
+	answerUntilLevel(t, eng, sender, bot, "🟡 متوسط")
+	sendUpdate(eng, sender, bot, photoUpdate())
+
+	if stub.callCount() != 1 {
+		t.Fatalf("llm calls = %d, want 1 extraction call", stub.callCount())
+	}
+	if body := stub.body(0); !strings.Contains(body, "data:image/jpeg;base64") {
+		t.Fatalf("extraction request is not multimodal: %s", body)
+	}
+	if !strings.Contains(sender.last().Text, "دریافت و تحلیل شد") {
+		t.Fatalf("upload ack = %q", sender.last().Text)
+	}
+	if got := len(prevPrograms(&engine.BotContext{State: map[string]any{"data": stateDataOf(t, users)}})); got != 1 {
+		t.Fatalf("stored programs = %d, want 1", got)
+	}
+
+	send(eng, sender, bot, labelProgramsDone)
+	send(eng, sender, bot, "ندارم")
+	if !strings.Contains(sender.last().Text, "۱ فایل تحلیل شد") {
+		t.Fatalf("summary missing program count: %q", sender.last().Text)
+	}
+	send(eng, sender, bot, labelConfirm)
+
+	if stub.callCount() != 2 {
+		t.Fatalf("llm calls = %d, want 2 (extraction + plan)", stub.callCount())
+	}
+	planBody := stub.body(1)
+	for _, want := range []string{"اسکات ۳×۱۰", "برنامه‌های قبلی"} {
+		if !strings.Contains(planBody, want) {
+			t.Errorf("plan prompt missing %q:\n%s", want, planBody)
+		}
+	}
+}
+
+func TestProgramRejectsUnsupportedFile(t *testing.T) {
+	stub := &llmStub{}
+	eng, sender, users, bot := newFixture(t, stub)
+
+	answerUntilLevel(t, eng, sender, bot, "🔴 پیشرفته")
+	sendUpdate(eng, sender, bot, documentUpdate("doc-1", "plan.zip", "application/zip", 2048))
+
+	if !strings.Contains(sender.last().Text, "فقط عکس") {
+		t.Fatalf("bad type reply = %q", sender.last().Text)
+	}
+	if got := stateDataOf(t, users)["step"]; got != stepPrograms {
+		t.Fatalf("step = %v, want %s", got, stepPrograms)
+	}
+	if stub.callCount() != 0 {
+		t.Fatalf("llm should not be called for an unsupported file")
+	}
+}
+
+func TestProgramsCanBeSkipped(t *testing.T) {
+	stub := &llmStub{}
+	eng, sender, users, bot := newFixture(t, stub)
+
+	answerUntilLevel(t, eng, sender, bot, "🔴 پیشرفته")
+	send(eng, sender, bot, labelProgramsSkip)
+
+	if got := stateDataOf(t, users)["step"]; got != stepHealth {
+		t.Fatalf("step = %v, want %s", got, stepHealth)
+	}
+	if !strings.Contains(sender.last().Text, "۱۱ از ۱۱") {
+		t.Fatalf("health prompt = %q", sender.last().Text)
 	}
 }
 

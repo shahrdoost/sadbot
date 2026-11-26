@@ -166,6 +166,9 @@ func main() {
 	// LLM companion (disabled without LLM_API_KEY; scripted fallback in template)
 	llmClient := llm.NewFromEnv()
 	eng.SetData("llm", llmClient)
+	// The coach runs on a stronger (vision-capable) model than bulk content
+	// cleaning; COACH_LLM_MODEL overrides LLM_MODEL for it only.
+	eng.SetData("coach_llm", llm.NewWithModel(os.Getenv("COACH_LLM_MODEL")))
 
 	moderationRepo := postgres.NewModerationRepo(pool)
 	eng.SetData("moderationRepo", moderationRepo)
@@ -175,14 +178,17 @@ func main() {
 	// cross-platform photo relay: resolve the file_id on the side that owns it,
 	// so the partner's endpoint can receive a fresh upload (Kat has no
 	// forwardMessage and cannot resolve a Telegram file_id).
-	eng.SetData("photoFetcher", datingpkg.PhotoFetcher(
+	fetchFile := engine.FileFetcher(
 		func(c context.Context, botID uuid.UUID, platform, fileID string) ([]byte, string, error) {
 			client, ok := runtimeMgr.ClientForPlatform(botID, platform)
 			if !ok {
 				return nil, "", fmt.Errorf("%w: bot %s on %s", engine.ErrPlatformDown, botID, platform)
 			}
 			return client.DownloadFileByFileID(c, fileID)
-		}))
+		})
+	eng.SetData("photoFetcher", datingpkg.PhotoFetcher(fetchFile))
+	// coach reads user-uploaded program photos/PDFs with the same downloader.
+	eng.SetData("fileFetcher", fetchFile)
 	runtime.ConfigureTokenDecryptor(func(b *domain.Bot, platform string) (string, error) {
 		if platform == domain.PlatformKat {
 			return pgcrypto.DecryptToken(cfg.TokenEncryptionKey, b.KatTokenEncrypted)

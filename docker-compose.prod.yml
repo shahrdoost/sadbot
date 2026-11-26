@@ -42,6 +42,9 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0.3}
+      # Coach model override (vision-capable, e.g. an Anthropic Claude Sonnet).
+      # Empty = the coach shares LLM_MODEL.
+      COACH_LLM_MODEL: ${COACH_LLM_MODEL:-}
     depends_on:
       db:
         condition: service_healthy

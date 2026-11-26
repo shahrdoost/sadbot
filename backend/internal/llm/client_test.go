@@ -63,3 +63,35 @@ func TestChat_HTTPErrors(t *testing.T) {
 		t.Fatal("429 must error")
 	}
 }
+
+func TestMessageMarshalMultimodal(t *testing.T) {
+	b, err := json.Marshal(Message{Role: "user", Parts: []Part{
+		{Type: "text", Text: "این برنامهٔ قبلی من است."},
+		{Type: "image_url", ImageURL: &ImageURL{URL: "data:image/png;base64,AA"}},
+	}})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var got struct {
+		Role    string           `json:"role"`
+		Content []map[string]any `json:"content"`
+	}
+	if err := json.Unmarshal(b, &got); err != nil {
+		t.Fatalf("unmarshal: %v\n%s", err, b)
+	}
+	if got.Role != "user" || len(got.Content) != 2 {
+		t.Fatalf("got = %+v", got)
+	}
+	if got.Content[0]["type"] != "text" || got.Content[0]["text"] == "" {
+		t.Fatalf("text part = %+v", got.Content[0])
+	}
+	img, _ := got.Content[1]["image_url"].(map[string]any)
+	if img == nil || img["url"] != "data:image/png;base64,AA" {
+		t.Fatalf("image part = %+v", got.Content[1])
+	}
+
+	plain, _ := json.Marshal(Message{Role: "user", Content: "سلام"})
+	if string(plain) != `{"role":"user","content":"سلام"}` {
+		t.Fatalf("text-only message = %s", plain)
+	}
+}

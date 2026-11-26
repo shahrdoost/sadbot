@@ -15,9 +15,50 @@ import (
 	"time"
 )
 
+// Message is one chat turn. Content is a plain string for text-only turns;
+// Parts makes it multimodal (text + image/PDF) and is serialised as the
+// OpenAI/OpenRouter content array instead.
 type Message struct {
 	Role    string `json:"role"` // "user" | "assistant"
 	Content string `json:"content"`
+	Parts   []Part `json:"-"`
+}
+
+// Part is one item of a multimodal message.
+type Part struct {
+	Type     string    `json:"type"` // "text" | "image_url" | "file"
+	Text     string    `json:"text,omitempty"`
+	ImageURL *ImageURL `json:"image_url,omitempty"`
+	File     *FileData `json:"file,omitempty"`
+}
+
+// ImageURL carries an inline data: URL (base64) or a public https image URL.
+type ImageURL struct {
+	URL string `json:"url"`
+}
+
+// FileData carries an inline document (OpenRouter file format). Claude reads
+// PDFs natively, so no separate file-parser plugin is needed.
+type FileData struct {
+	Filename string `json:"filename"`
+	FileData string `json:"file_data"` // data:<mime>;base64,...
+}
+
+// MarshalJSON emits `content` as a string for text turns and as an array for
+// multimodal turns, which is what OpenAI-compatible gateways expect.
+func (m Message) MarshalJSON() ([]byte, error) {
+	if len(m.Parts) == 0 {
+		type plain struct {
+			Role    string `json:"role"`
+			Content string `json:"content"`
+		}
+		return json.Marshal(plain{Role: m.Role, Content: m.Content})
+	}
+	type rich struct {
+		Role    string `json:"role"`
+		Content []Part `json:"content"`
+	}
+	return json.Marshal(rich{Role: m.Role, Content: m.Parts})
 }
 
 type Client struct {
@@ -53,6 +94,18 @@ func NewFromEnv() *Client {
 		temperature: temp,
 		http:        &http.Client{Timeout: 45 * time.Second},
 	}
+}
+
+// NewWithModel builds the env-configured client but with an explicit model
+// (used by the coach to run on a stronger model than content cleaning) and a
+// longer timeout, since reading a scanned PDF/photo can exceed 45s.
+func NewWithModel(model string) *Client {
+	c := NewFromEnv()
+	if model != "" {
+		c.model = model
+	}
+	c.http = &http.Client{Timeout: 120 * time.Second}
+	return c
 }
 
 // Enabled reports whether a real LLM endpoint is configured.

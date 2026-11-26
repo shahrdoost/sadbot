@@ -21,6 +21,11 @@ type Sender interface {
 	AnswerCallback(ctx context.Context, callbackID, text string) error
 }
 
+// FileFetcher resolves a platform file_id to bytes (getFile + download).
+// Injected by main so templates can read photos/documents (coach programs,
+// avatars) without depending on a concrete platform client.
+type FileFetcher func(ctx context.Context, botID uuid.UUID, platform, fileID string) ([]byte, string, error)
+
 // PhotoSender is an optional Sender capability (browse cards / avatar display).
 // Templates fall back to text when the sender doesn't implement it.
 type PhotoSender interface {

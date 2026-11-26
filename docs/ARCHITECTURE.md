@@ -162,8 +162,9 @@ type Priced         interface { DefaultPrices() []byte }  // قیمت‌ها/ت�
 ## مربی هوشمند (`internal/coach`)
 
 - پرسش‌نامهٔ ۱۱ مرحله‌ای: جنسیت، سن، قد، وزن، هدف، فعالیت روزانه، روزهای تمرین، تجهیزات، ورزش، سطح و سلامت
-- همهٔ پاسخ‌ها در `bot_end_users.state.data.profile` و آخرین برنامه در `state.data.plan` نگه‌داری می‌شود
-- تولید و اصلاح برنامه با `internal/llm` (OpenAI-compatible، env `LLM_*`) و پرامپت ایمنی‌محور
+- برای سطح متوسط/پیشرفته یک مرحلهٔ اضافه: دریافت عکس/PDF برنامهٔ قبلی و تحلیل آن با مدل بینایی‌دار
+- همهٔ پاسخ‌ها در `bot_end_users.state.data.profile`، خلاصهٔ برنامه‌های قبلی در `state.data.previous_programs` و آخرین برنامه در `state.data.plan` نگه‌داری می‌شود
+- تولید و اصلاح برنامه با `internal/llm` (OpenAI-compatible، env `LLM_*`) و پرامپت ایمنی‌محور؛ مدل مربی با `COACH_LLM_MODEL` جدا قابل تنظیم است
 - جزئیات: [COACH_TEMPLATE.md](./COACH_TEMPLATE.md)
 
 ## لایهٔ API (`internal/api`)
