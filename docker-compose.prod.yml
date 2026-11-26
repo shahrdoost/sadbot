@@ -42,9 +42,12 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0.3}
-      # Coach model override (vision-capable, e.g. deepseek/deepseek-v4.1-flash-1017).
+      # Coach model override (e.g. deepseek/deepseek-v4.1-flash-1017).
       # Empty = the coach shares LLM_MODEL.
       COACH_LLM_MODEL: ${COACH_LLM_MODEL:-}
+      # Document model for uploaded PDFs (must accept the file block).
+      # Empty = PDFs go to the coach model too.
+      COACH_FILE_LLM_MODEL: ${COACH_FILE_LLM_MODEL:-}
     depends_on:
       db:
         condition: service_healthy

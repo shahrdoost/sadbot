@@ -673,6 +673,16 @@ func coachLLM(bc *engine.BotContext) *llm.Client {
 	return c
 }
 
+// fileLLM is the optional model used for PDF documents. Some gateway models
+// (including the DeepSeek coach) reject the document block but read inline
+// images fine, so PDFs are routed to a vision-capable document model instead.
+func fileLLM(bc *engine.BotContext) *llm.Client {
+	if c, ok := bc.Data["coach_file_llm"].(*llm.Client); ok && c != nil {
+		return c
+	}
+	return nil
+}
+
 func coachPaySvc(bc *engine.BotContext) *payment.Service {
 	s, _ := bc.Data["payments"].(*payment.Service)
 	return s
@@ -1450,10 +1460,16 @@ const extractProgramPrompt = `تو دستیار یک مربی ورزشی حرف�
 هیچ تشخیص یا توصیهٔ پزشکی نده و عددی از خودت نساز.`
 
 // analyzeProgram sends one uploaded file to the model and returns its compact
-// summary. Images go as image_url, PDFs as the OpenRouter file block (the
-// gateway's vision models read them natively).
+// summary. Images go as image_url (inline base64) to the coach model; PDFs use
+// the OpenRouter file block, which only some gateway models accept, so they go
+// to the dedicated document model when one is configured.
 func (t *Template) analyzeProgram(bc *engine.BotContext, data []byte, mime, name string) (string, error) {
 	client := coachLLM(bc)
+	if mime == "application/pdf" {
+		if doc := fileLLM(bc); doc != nil && doc.Enabled() {
+			client = doc
+		}
+	}
 	if client == nil || !client.Enabled() {
 		return "", errors.New("llm not configured")
 	}

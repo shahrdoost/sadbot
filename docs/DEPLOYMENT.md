@@ -53,7 +53,8 @@ TGSIDECAR_KEY=...              # کلید بک‌اند ↔ tgsidecar
 TG_API_ID / TG_API_HASH        # اپلیکیشن تلگرام (MTProto)
 PAYMENT_*                      # درگاه (PAYMENT_DEV_MODE برای تست)
 LLM_BASE_URL / LLM_API_KEY / LLM_MODEL          # مدل مشترک (پاک‌سازی محتوا)
-COACH_LLM_MODEL                                 # مدل مربی (پیش‌فرض deepseek/deepseek-v4.1-flash-1017، بینایی‌دار)
+COACH_LLM_MODEL                                 # مدل مربی/برنامه (deepseek/deepseek-v4.1-flash-1017)
+COACH_FILE_LLM_MODEL                            # مدل تحلیل PDF (google/gemini-2.5-flash-lite؛ DeepSeek بلوک file را نمی‌پذیرد)
 OPS_BOT_TOKEN / OPS_CHANNEL_ID # کانال گزارش پرداخت (خالی = خاموش)
 OPS_REPORT_TOKEN               # توکن روت /api/v1/ops/payment-report (خالی = خاموش)
 ```
@@ -176,6 +177,7 @@ cat deploy/e2e/explore_bots.py | /tmp/sb-ssh root@212.87.199.140 \
 | سهمیهٔ یک کاربر مربی | `docker exec -i sadbot-db psql -U sadbot -d sadbot -At -c "SELECT state->'data'->'quotas' FROM bot_end_users WHERE bot_id='8d0af4c2-ab81-4a3a-946d-bce3df2ceb33' AND id=<userID>"` |
 | پنل کاربران مربی | در پنل: بات coach → تب «👥 کاربران» (جدول + کشوی جزئیات + دکمه‌های `+۱ برنامه` / `+۱۰ اصلاح`). APIها: `GET /api/v1/bots/{id}/coach/users` و `GET /api/v1/bots/{id}/coach/users/{userID}` |
 | تغییر قیمت/سقف مربی | تب «🎛 تنظیمات عددی» بات: `coach_free_plans`، `coach_plan_price`، `coach_max_revisions`، `coach_revision_pack_price`، `coach_revision_pack_size` |
+| آپلود PDF مربی: «این فایل رو نتونستم تحلیل کنم» | یعنی مدل فایل بلوک `file` را رد کرده. `COACH_FILE_LLM_MODEL` را روی مدلی بگذارید که PDF می‌خواند (تست‌شده: `google/gemini-2.5-flash-lite`، `openai/gpt-4o-mini`). مدل‌های `deepseek/*` فعلاً درگاه بلوک فایل را برایشان به `input_file` تبدیل می‌کند و 502 می‌دهند |
 | خرید اشتراک/برنامه در بات کار نمی‌کند («سرویس پرداخت در دسترس نیست») | اول لاگ: `docker logs sadbot-backend \| grep "create payment"`. خطای `SQLSTATE 23514` یعنی `payments.kind` آن نوع را قبول نمی‌کند → مایگریشن `0018_payment_kinds` باید اعمال شده باشد (`SELECT version FROM schema_migrations`). اگر پرداخت ساخته شد ولی اعتبار اضافه نشد، مطمئن شوید بعد از verify وضعیت با `ReloadState` تازه می‌شود (وگرنه `SaveState` عکس قدیمی اعتبار را پاک می‌کند) |
 | E2E مربی بعد از دو اجرا به دیوار پرداخت می‌خورد | هر اجرای E2E یک برنامهٔ رایگان مصرف می‌کند. برای کاربر تست یکی از این دو: از پنل «+۱ برنامه» بدهید، یا `UPDATE bot_end_users SET state = jsonb_set(state, '{data,quotas,free_plans_used}', '0'::jsonb) WHERE bot_id='8d0af4c2-ab81-4a3a-946d-bce3df2ceb33' AND telegram_id=906919989;` |
 | لاگ حذف تبلیغ توسط گیت محتوا | `docker logs sadbot-backend \| grep 'promo/ad dropped'` — با `hit "…"` نشانهٔ برخوردکرده را می‌گوید |

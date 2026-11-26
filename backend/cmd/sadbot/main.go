@@ -169,6 +169,11 @@ func main() {
 	// The coach runs on a stronger (vision-capable) model than bulk content
 	// cleaning; COACH_LLM_MODEL overrides LLM_MODEL for it only.
 	eng.SetData("coach_llm", llm.NewWithModel(os.Getenv("COACH_LLM_MODEL")))
+	// PDFs need a model that accepts the document block; the coach model may
+	// only read inline images. Empty = use the coach model for PDFs too.
+	if docModel := os.Getenv("COACH_FILE_LLM_MODEL"); docModel != "" {
+		eng.SetData("coach_file_llm", llm.NewWithModel(docModel))
+	}
 
 	moderationRepo := postgres.NewModerationRepo(pool)
 	eng.SetData("moderationRepo", moderationRepo)

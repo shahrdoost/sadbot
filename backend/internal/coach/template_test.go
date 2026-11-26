@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -606,6 +607,35 @@ func TestProgramSniffsPDFWhenNameIsGeneric(t *testing.T) {
 	}
 	if body := stub.body(0); !strings.Contains(body, "data:application/pdf;base64") {
 		t.Fatalf("PDF not sent as a file block: %s", body)
+	}
+}
+
+func TestPDFUploadsUseTheDocumentModel(t *testing.T) {
+	// The coach model (DeepSeek) rejects the document block on the gateway, so
+	// PDFs must go to the separately configured document model while photos
+	// keep using the coach model.
+	coachStub := &llmStub{reply: func(int, string) string { return "برنامهٔ قبلی از عکس" }}
+	eng, sender, _, bot := newFixture(t, coachStub)
+	docStub := &llmStub{reply: func(int, string) string { return "برنامهٔ قبلی از PDF" }}
+	srv := httptest.NewServer(http.HandlerFunc(docStub.handler))
+	t.Cleanup(srv.Close)
+	coachURL := os.Getenv("LLM_BASE_URL")
+	t.Setenv("LLM_BASE_URL", srv.URL)
+	doc := llm.NewWithModel("doc-model")
+	t.Setenv("LLM_BASE_URL", coachURL)
+	eng.SetData("coach_file_llm", doc)
+
+	answerUntilLevel(t, eng, sender, bot, "🟡 متوسط")
+	sendUpdate(eng, sender, bot, documentUpdate("doc-pdf", "program.pdf", "application/pdf", 1024))
+
+	if docStub.callCount() != 1 {
+		t.Fatalf("document model calls = %d, want 1", docStub.callCount())
+	}
+	if coachStub.callCount() != 0 {
+		t.Fatalf("coach model must not receive the PDF (calls = %d)", coachStub.callCount())
+	}
+	if !strings.Contains(sender.last().Text, "دریافت و تحلیل شد") {
+		t.Fatalf("PDF reply = %q", sender.last().Text)
 	}
 }
 
