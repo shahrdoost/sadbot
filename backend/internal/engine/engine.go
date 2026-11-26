@@ -709,17 +709,20 @@ type InlineButton struct {
 }
 
 func (bc *BotContext) ReplyInline(text string, rows [][]InlineButton) *telegram.Message {
-	var kbd telegram.InlineKeyboardMarkup
-	for _, row := range rows {
-		var kRow []telegram.InlineKeyboardButton
-		for _, b := range row {
-			kRow = append(kRow, telegram.InlineKeyboardButton{Text: b.Label, CallbackData: b.Callback, URL: b.URL})
+	var raw json.RawMessage
+	if len(rows) > 0 {
+		var kbd telegram.InlineKeyboardMarkup
+		for _, row := range rows {
+			var kRow []telegram.InlineKeyboardButton
+			for _, b := range row {
+				kRow = append(kRow, telegram.InlineKeyboardButton{Text: b.Label, CallbackData: b.Callback, URL: b.URL})
+			}
+			if len(kRow) > 0 {
+				kbd.InlineKeyboard = append(kbd.InlineKeyboard, kRow)
+			}
 		}
-		if len(kRow) > 0 {
-			kbd.InlineKeyboard = append(kbd.InlineKeyboard, kRow)
-		}
+		raw, _ = json.Marshal(kbd)
 	}
-	raw, _ := json.Marshal(kbd)
 	msg, err := bc.Sender.Send(context.Background(), bc.ChatID, text, raw, 0)
 	if err != nil {
 		return nil
@@ -738,17 +741,20 @@ func (bc *BotContext) SendPhotoKBD(chatID int64, fileID, caption string, rows []
 	if !ok || fileID == "" {
 		return bc.ReplyInline(caption, rows)
 	}
-	var kbd telegram.InlineKeyboardMarkup
-	for _, row := range rows {
-		var kRow []telegram.InlineKeyboardButton
-		for _, b := range row {
-			kRow = append(kRow, telegram.InlineKeyboardButton{Text: b.Label, CallbackData: b.Callback, URL: b.URL})
+	var raw json.RawMessage
+	if len(rows) > 0 {
+		var kbd telegram.InlineKeyboardMarkup
+		for _, row := range rows {
+			var kRow []telegram.InlineKeyboardButton
+			for _, b := range row {
+				kRow = append(kRow, telegram.InlineKeyboardButton{Text: b.Label, CallbackData: b.Callback, URL: b.URL})
+			}
+			if len(kRow) > 0 {
+				kbd.InlineKeyboard = append(kbd.InlineKeyboard, kRow)
+			}
 		}
-		if len(kRow) > 0 {
-			kbd.InlineKeyboard = append(kbd.InlineKeyboard, kRow)
-		}
+		raw, _ = json.Marshal(kbd)
 	}
-	raw, _ := json.Marshal(kbd)
 	// photo cards track themselves (browse_card_msg fallback for caption
 	// edits); only the self-chat case participates in replace-view — and the
 	// old screen goes only once the new one is on screen.
