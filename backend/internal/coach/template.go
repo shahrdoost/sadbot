@@ -425,6 +425,12 @@ func prevProgramEntries(bc *engine.BotContext) []map[string]any {
 				}
 			}
 		}
+	case []map[string]any:
+		for _, item := range v {
+			if s, _ := item["summary"].(string); strings.TrimSpace(s) != "" {
+				out = append(out, item)
+			}
+		}
 	}
 	return out
 }
@@ -455,7 +461,13 @@ func addPrevProgramEntry(bc *engine.BotContext, name, summary string) {
 	if len(entries) > maxPrevEntries {
 		entries = entries[len(entries)-maxPrevEntries:]
 	}
-	stateData(bc)["previous_programs"] = entries
+	// Store []any (not []map[string]any) so readers see the new entry in the
+	// same request instead of only after a JSON round-trip through the DB.
+	list := make([]any, len(entries))
+	for i := range entries {
+		list[i] = entries[i]
+	}
+	stateData(bc)["previous_programs"] = list
 	bc.SaveState()
 }
 

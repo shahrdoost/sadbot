@@ -503,6 +503,9 @@ func TestProgramFileIsAnalyzedAndUsedInPlan(t *testing.T) {
 	if !strings.Contains(sender.last().Text, "دریافت و تحلیل شد") {
 		t.Fatalf("upload ack = %q", sender.last().Text)
 	}
+	if !strings.Contains(sender.last().Text, "۱ فایل تحلیل شد") {
+		t.Fatalf("upload ack must report the in-session count: %q", sender.last().Text)
+	}
 	if got := len(prevPrograms(&engine.BotContext{State: map[string]any{"data": stateDataOf(t, users)}})); got != 1 {
 		t.Fatalf("stored programs = %d, want 1", got)
 	}
