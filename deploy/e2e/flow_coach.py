@@ -233,9 +233,14 @@ async def main():
     r = await d.send("🖼 عکس حرکات", wait=30.0, want="تصاویر")
     rec("images-button", r, contains="تصاویر")
     photos = await d.photos_since(before_photos, wait=25.0)
+    photos.sort(key=lambda m: m.id)
     caption = (photos[0].message or "").strip() if photos else ""
-    rec("exercise-images", {"ok": len(photos) >= 1,
-                            "texts": [f"{len(photos)} photos; first caption={caption[:80]!r}"]})
+    caps = [(m.message or "").strip() for m in photos]
+    texts = r.get("texts") or []
+    legend = any("حرکات ۱ تا" in t for t in texts)
+    numbered = bool(caps) and all(c[:1].isdigit() or c.startswith(tuple("۰۱۲۳۴۵۶۷۸۹")) for c in caps)
+    rec("exercise-images", {"ok": len(photos) >= 1 and legend and numbered,
+                            "texts": [f"{len(photos)} photos; legend={legend}; numbered={numbered}; first caption={caption[:80]!r}"]})
 
     # Free text after a plan must be treated as a revision request.
     r = await d.send("فشار خون دارم، حرکات سنگین رو کم کن", wait=120.0, want="برنامهٔ تمرینی")
