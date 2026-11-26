@@ -231,6 +231,13 @@ func TestPurchasedRevisionCreditIsNotWipedByTheReply(t *testing.T) {
 	if got := quotaOf(t, users, "revision_credits"); got != 10 {
 		t.Fatalf("revision_credits = %d, want 10 after the purchase", got)
 	}
+	// the paywall must quote the configured limits, not a stale hardcoded 10
+	// (the «بستهٔ ۱۰ اصلاح» title only rides on the real gateway message)
+	for _, want := range []string{"۲ اصلاح این برنامه تموم شده", "۱۵۰٬۰۰۰"} {
+		if !strings.Contains(sender.allText(), want) {
+			t.Fatalf("revision paywall missing %q:\n%s", want, sender.allText())
+		}
+	}
 
 	send(eng, sender, bot, labelEditPlan)
 	send(eng, sender, bot, "فشار خون دارم")

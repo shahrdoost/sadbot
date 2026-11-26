@@ -829,26 +829,27 @@ func TestRevisionCapBlocksThenPackUnlocks(t *testing.T) {
 		t.Fatalf("llm calls = %d, want 1", got)
 	}
 
-	for i := 0; i < 10; i++ {
+	const free = 2 // coach_max_revisions default
+	for i := 0; i < free; i++ {
 		send(eng, sender, bot, fmt.Sprintf("اصلاح شمارهٔ %d", i+1))
 	}
-	if got := stub.callCount(); got != 11 {
-		t.Fatalf("llm calls = %d, want 11 (10 revisions)", got)
+	if got := stub.callCount(); got != free+1 {
+		t.Fatalf("llm calls = %d, want %d (%d free revisions)", got, free+1, free)
 	}
-	if got := quotaOf(t, users, "revisions_used"); got != 10 {
-		t.Fatalf("revisions_used = %d, want 10", got)
+	if got := quotaOf(t, users, "revisions_used"); got != free {
+		t.Fatalf("revisions_used = %d, want %d", got, free)
 	}
-	if got := quotaOf(t, users, "total_revisions"); got != 10 {
-		t.Fatalf("total_revisions = %d, want 10", got)
+	if got := quotaOf(t, users, "total_revisions"); got != free {
+		t.Fatalf("total_revisions = %d, want %d", got, free)
 	}
 
-	// 11th revision is refused and no model call is made
+	// the next revision is refused and no model call is made
 	send(eng, sender, bot, "اصلاح اضافه")
-	if got := stub.callCount(); got != 11 {
-		t.Fatalf("llm calls = %d, want 11 (cap must block)", got)
+	if got := stub.callCount(); got != free+1 {
+		t.Fatalf("llm calls = %d, want %d (cap must block)", got, free+1)
 	}
-	if got := quotaOf(t, users, "revisions_used"); got != 10 {
-		t.Fatalf("revisions_used = %d, want 10", got)
+	if got := quotaOf(t, users, "revisions_used"); got != free {
+		t.Fatalf("revisions_used = %d, want %d", got, free)
 	}
 
 	// a purchased revision pack (10 more) unlocks the next revision
@@ -861,11 +862,11 @@ func TestRevisionCapBlocksThenPackUnlocks(t *testing.T) {
 		q["revision_credits"] = 10
 	})
 	send(eng, sender, bot, "اصلاح بعد از خرید بسته")
-	if got := stub.callCount(); got != 12 {
-		t.Fatalf("llm calls = %d, want 12 after pack", got)
+	if got := stub.callCount(); got != free+2 {
+		t.Fatalf("llm calls = %d, want %d after pack", got, free+2)
 	}
-	if got := quotaOf(t, users, "revisions_used"); got != 11 {
-		t.Fatalf("revisions_used = %d, want 11", got)
+	if got := quotaOf(t, users, "revisions_used"); got != free+1 {
+		t.Fatalf("revisions_used = %d, want %d", got, free+1)
 	}
 	if got := quotaOf(t, users, "revision_credits"); got != 10 {
 		t.Fatalf("revision_credits = %d, want 10 (persistent)", got)
@@ -877,11 +878,11 @@ func TestNewPlanResetsRevisionBudget(t *testing.T) {
 	eng, sender, users, bot := newFixture(t, stub)
 
 	onboard(t, eng, sender, bot, "ندارم")
-	for i := 0; i < 3; i++ {
+	for i := 0; i < 2; i++ {
 		send(eng, sender, bot, "اصلاح")
 	}
-	if got := quotaOf(t, users, "revisions_used"); got != 3 {
-		t.Fatalf("revisions_used = %d, want 3", got)
+	if got := quotaOf(t, users, "revisions_used"); got != 2 {
+		t.Fatalf("revisions_used = %d, want 2", got)
 	}
 	send(eng, sender, bot, labelNewPlan)
 	if got := quotaOf(t, users, "revisions_used"); got != 0 {
@@ -942,7 +943,7 @@ func TestMainMenuShowsProfileAndSubscriptionStatus(t *testing.T) {
 		"وضعیت اشتراک",
 		"برنامه‌های رایگان باقی‌مانده: ۱",
 		"اعتبار برنامهٔ خریداری‌شده: ۰",
-		"اصلاح‌های این برنامه: ۰ از ۱۰ (۱۰ باقی‌مانده)",
+		"اصلاح‌های این برنامه: ۰ از ۲ (۲ باقی‌مانده)",
 		"اعتبار اصلاح خریداری‌شده: ۰",
 		"مجموع برنامه‌های ساخته‌شده: ۱",
 	} {
@@ -965,7 +966,7 @@ func TestMainMenuShowsProfileAndSubscriptionStatus(t *testing.T) {
 	out = sender.last().Text
 	for _, want := range []string{
 		"اعتبار برنامهٔ خریداری‌شده: ۱",
-		"اصلاح‌های این برنامه: ۰ از ۱۵ (۱۵ باقی‌مانده)",
+		"اصلاح‌های این برنامه: ۰ از ۷ (۷ باقی‌مانده)",
 		"اعتبار اصلاح خریداری‌شده: ۵",
 	} {
 		if !strings.Contains(out, want) {
@@ -995,6 +996,30 @@ func TestProfileScreenBeforeOnboarding(t *testing.T) {
 	}
 	if !strings.Contains(sender.last().Text, "مجموع برنامه‌های ساخته‌شده: ۰") {
 		t.Fatalf("account before onboarding = %q", sender.last().Text)
+	}
+}
+
+func TestHelpUsesConfiguredQuotas(t *testing.T) {
+	// The help copy used to hardcode "۱۰ اصلاح رایگان" and 250k/150k, so every
+	// quota change left the help lying. It now renders the live settings.
+	stub := &llmStub{reply: func(int, string) string { return "برنامهٔ تست" }}
+	eng, sender, _, bot := newFixture(t, stub)
+	onboard(t, eng, sender, bot, "ندارم")
+
+	for _, cmd := range []string{labelHelp, "/help"} {
+		send(eng, sender, bot, cmd)
+		out := sender.last().Text
+		for _, want := range []string{
+			"۲ برنامهٔ اول رایگانه",
+			"هر برنامه ۲ اصلاح رایگان",
+			"بستهٔ ۱۰ اصلاح",
+			"۲۵۰٬۰۰۰ تومان",
+			"۱۵۰٬۰۰۰ تومان",
+		} {
+			if !strings.Contains(out, want) {
+				t.Fatalf("%s missing %q:\n%s", cmd, want, out)
+			}
+		}
 	}
 }
 

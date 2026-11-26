@@ -10,9 +10,9 @@ limit:
                              '{data,quotas,plan_credits}', '0'::jsonb)
      WHERE bot_id='8d0af4c2-ab81-4a3a-946d-bce3df2ceb33' AND telegram_id=906919989;
 
-    # phase 2: revisions used up
+    # phase 2: both free revisions used up
     UPDATE bot_end_users
-       SET state = jsonb_set(jsonb_set(state, '{data,quotas,revisions_used}', '10'::jsonb),
+       SET state = jsonb_set(jsonb_set(state, '{data,quotas,revisions_used}', '2'::jsonb),
                              '{data,quotas,revision_credits}', '0'::jsonb)
      WHERE bot_id='8d0af4c2-ab81-4a3a-946d-bce3df2ceb33' AND telegram_id=906919989;
 
@@ -106,7 +106,7 @@ async def main():
                              ["پرداخت آزمایشی تایید شد", "در دسترس نیست", "ناموفق"])
         dump("paywall(revisions)", got)
         joined = " ".join(got.values())
-        rec("revision paywall shown", "۱۰ اصلاح این برنامه تموم شده" in joined)
+        rec("revision paywall shown", "۲ اصلاح این برنامه تموم شده" in joined)
         rec("revision price 150k", "۱۵۰٬۰۰۰" in joined)
         rec("dev payment confirmed", "پرداخت آزمایشی تایید شد" in joined)
 

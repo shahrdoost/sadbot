@@ -196,7 +196,7 @@ func (t *Template) DefaultTexts() []byte {
 	return []byte(`{
 		"coach.welcome": "سلام 👋\nمن «مربی هوشمند من» هستم و برات یک برنامهٔ تمرینی اختصاصی می‌سازم.\n\nقبل از ساخت برنامه چند سؤال کوتاه می‌پرسم: مشخصات بدنی، هدف، سطح فعالیت، تجهیزات، ورزش و سطح تجربه. بعد همه رو به مدل هوش مصنوعی می‌فرستم و برنامه‌ات رو آماده می‌کنم.\n\nراهنما: /help",
 		"coach.main": "🏠 منوی اصلی\n\nاز دکمه‌های پایین انتخاب کن:",
-		"coach.help": "ℹ️ راهنمای مربی هوشمند\n\n۱) با /start پرسش‌ها رو شروع کن یا ادامه بده.\n۲) قد، وزن، جنسیت، سن، هدف، سطح فعالیت، روزهای تمرین و تجهیزاتت رو بگو.\n۳) ورزش و سطحت رو انتخاب کن (برای هر سطح مثال آورده شده).\n۴) اگر سطحت متوسط یا پیشرفته باشه، می‌تونی عکس یا PDF برنامه‌های قبلی‌ات رو بفرستی تا تحلیل بشن و در تاریخچهٔ تمرین ذخیره بشن.\n۵) برنامهٔ تمرینی اختصاصی‌ات ساخته می‌شه.\n\n✏️ اصلاح برنامه: بعد از ساخت برنامه، کافیه بنویسی چه چیزی باید عوض بشه؛ مثلاً «فشار خون دارم»، «زانو درد دارم» یا «فقط ۳ روز می‌تونم». عکس/PDF برنامهٔ قبلی رو هم می‌تونی همین‌جا بفرستی.\n📄 تاریخچه تمرین: با /history یا دکمهٔ «📄 تاریخچه تمرین» ببین چه برنامه‌هایی داری و چه فایل‌هایی تحلیل شده.\n👤 پروفایل من: با /profile اطلاعاتی رو که ثبت کردی ببین.\n💳 اشتراک من: با /account سهمیهٔ رایگان، اعتبار خریداری‌شده و اصلاح‌های باقی‌مانده رو ببین.\n\n🎁 ۲ برنامهٔ اول رایگانه؛ بعد از آن هر برنامه ۲۵۰٬۰۰۰ تومان. هر برنامه ۱۰ اصلاح رایگان داره و بعد از آن می‌تونی بستهٔ ۱۰ اصلاح رو ۱۵۰٬۰۰۰ تومان بخری.\n\nدستورها: /start شروع، /plan برنامهٔ من، /revise اصلاح، /new برنامهٔ جدید، /history تاریخچه، /profile پروفایل، /account اشتراک، /menu منو\n\n⚠️ این برنامه جایگزین نظر پزشک نیست؛ اگر بیماری یا آسیب جدی داری، قبل از شروع با پزشک هماهنگ کن.",
+		"coach.help": "ℹ️ راهنمای مربی هوشمند\n\n۱) با /start پرسش‌ها رو شروع کن یا ادامه بده.\n۲) قد، وزن، جنسیت، سن، هدف، سطح فعالیت، روزهای تمرین و تجهیزاتت رو بگو.\n۳) ورزش و سطحت رو انتخاب کن (برای هر سطح مثال آورده شده).\n۴) اگر سطحت متوسط یا پیشرفته باشه، می‌تونی عکس یا PDF برنامه‌های قبلی‌ات رو بفرستی تا تحلیل بشن و در تاریخچهٔ تمرین ذخیره بشن.\n۵) برنامهٔ تمرینی اختصاصی‌ات ساخته می‌شه.\n\n✏️ اصلاح برنامه: بعد از ساخت برنامه، کافیه بنویسی چه چیزی باید عوض بشه؛ مثلاً «فشار خون دارم»، «زانو درد دارم» یا «فقط ۳ روز می‌تونم». عکس/PDF برنامهٔ قبلی رو هم می‌تونی همین‌جا بفرستی.\n📄 تاریخچه تمرین: با /history یا دکمهٔ «📄 تاریخچه تمرین» ببین چه برنامه‌هایی داری و چه فایل‌هایی تحلیل شده.\n👤 پروفایل من: با /profile اطلاعاتی رو که ثبت کردی ببین.\n💳 اشتراک من: با /account سهمیهٔ رایگان، اعتبار خریداری‌شده و اصلاح‌های باقی‌مانده رو ببین.\n\n🎁 {free_plans} برنامهٔ اول رایگانه؛ بعد از آن هر برنامه {plan_price} تومان. هر برنامه {revisions} اصلاح رایگان داره و بعد از آن می‌تونی بستهٔ {pack_size} اصلاح رو {revision_price} تومان بخری.\n\nدستورها: /start شروع، /plan برنامهٔ من، /revise اصلاح، /new برنامهٔ جدید، /history تاریخچه، /profile پروفایل، /account اشتراک، /menu منو\n\n⚠️ این برنامه جایگزین نظر پزشک نیست؛ اگر بیماری یا آسیب جدی داری، قبل از شروع با پزشک هماهنگ کن.",
 		"coach.ask.gender": "۱ از ۱۱ — جنسیتت چیه؟",
 		"coach.ask.age": "۲ از ۱۱ — چند سالته؟\n\nمثال: ۲۸\n(عدد بین ۱۰ تا ۱۰۰)",
 		"coach.ask.height": "۳ از ۱۱ — قدت چند سانتی‌متره؟\n\nمثال: ۱۷۵\n(عدد بین ۱۰۰ تا ۲۵۰)",
@@ -243,9 +243,9 @@ func (t *Template) DefaultTexts() []byte {
 		"coach.images.title": "🖼 تصاویر {n} حرکت این برنامه:",
 		"coach.images.empty": "برای حرکات این برنامه عکسی پیدا نشد.\n\nاگر نام انگلیسی حرکت را می‌دانی، همان را در گوگل یا یوتیوب جستجو کن.",
 		"coach.quota.plan": "🎁 سهمیهٔ برنامه‌های رایگانت تمام شده.\n\nبرای ساخت برنامهٔ جدید {price} تومان پرداخت کن. بعد از پرداخت، «🔄 برنامه جدید» رو بزن.",
-		"coach.quota.revisions": "✏️ ۱۰ اصلاح این برنامه تموم شده.\n\nبرای ۱۰ اصلاح جدید {price} تومان پرداخت کن. بعد از پرداخت، «✏️ اصلاح برنامه» رو بزن.",
+		"coach.quota.revisions": "✏️ {limit} اصلاح این برنامه تموم شده.\n\nبرای {size} اصلاح جدید {price} تومان پرداخت کن. بعد از پرداخت، «✏️ اصلاح برنامه» رو بزن.",
 		"coach.pay.plan_title": "💳 خرید برنامهٔ جدید",
-		"coach.pay.revisions_title": "💳 خرید بستهٔ ۱۰ اصلاح",
+		"coach.pay.revisions_title": "💳 خرید بستهٔ {size} اصلاح",
 		"coach.pay.vpn": "⚠️ قبل از ورود به درگاه پرداخت، فیلترشکن (VPN) رو خاموش کن. بعد از پرداخت می‌تونی روشنش کنی.",
 		"coach.pay.unavailable": "⚠️ سرویس پرداخت الان در دسترس نیست. کمی بعد دوباره تلاش کن.",
 		"coach.pay.not_verified": "⏳ پرداختت هنوز تایید نشده. اگر پرداخت کردی، یک دقیقه بعد دوباره «✅ بررسی پرداخت» رو بزن.",
@@ -257,6 +257,18 @@ func (t *Template) DefaultTexts() []byte {
 	}`)
 }
 
+// sendHelp renders the help text with the bot's live numbers, so changing a
+// quota in the panel also changes what the help promises.
+func (t *Template) sendHelp(bc *engine.BotContext) {
+	msg := fill(ttext(bc, "coach.help", defaultHelp),
+		"free_plans", faDigits(bc.PriceInt("coach_free_plans", 2)),
+		"plan_price", formatToman(bc.PriceInt("coach_plan_price", 250000)),
+		"revisions", faDigits(bc.PriceInt("coach_max_revisions", 2)),
+		"pack_size", faDigits(bc.PriceInt("coach_revision_pack_size", 10)),
+		"revision_price", formatToman(bc.PriceInt("coach_revision_pack_price", 150000)))
+	bc.Reply(msg)
+}
+
 func (t *Template) DefaultMenus() []byte { return []byte(`{}`) }
 
 func (t *Template) DefaultPrices() []byte {
@@ -265,7 +277,7 @@ func (t *Template) DefaultPrices() []byte {
 		"coach_plan_days": 7,
 		"coach_free_plans": 2,
 		"coach_plan_price": 250000,
-		"coach_max_revisions": 10,
+		"coach_max_revisions": 2,
 		"coach_revision_pack_price": 150000,
 		"coach_revision_pack_size": 10
 	}`)
@@ -642,7 +654,7 @@ func freePlansLeft(bc *engine.BotContext) int {
 }
 
 func revisionLimit(bc *engine.BotContext) int {
-	return bc.PriceInt("coach_max_revisions", 10) + quotaInt(bc, "revision_credits")
+	return bc.PriceInt("coach_max_revisions", 2) + quotaInt(bc, "revision_credits")
 }
 
 func revisionsUsed(bc *engine.BotContext) int {
@@ -749,9 +761,13 @@ func (t *Template) offerRevisionPurchase(bc *engine.BotContext) {
 	setStep(bc, stepMain)
 	price := bc.PriceInt("coach_revision_pack_price", 150000)
 	size := bc.PriceInt("coach_revision_pack_size", 10)
-	text := fill(ttext(bc, "coach.quota.revisions", defaultQuotaRevs), "price", formatToman(price))
-	t.sendCoachPayment(bc, text, price, payment.KindCoachRevisions, size,
-		ttext(bc, "coach.pay.revisions_title", defaultPayRevsTitle))
+	text := fill(ttext(bc, "coach.quota.revisions", defaultQuotaRevs),
+		"price", formatToman(price),
+		"size", faDigits(size),
+		"limit", faDigits(revisionLimit(bc)))
+	title := fill(ttext(bc, "coach.pay.revisions_title", defaultPayRevsTitle),
+		"size", faDigits(size))
+	t.sendCoachPayment(bc, text, price, payment.KindCoachRevisions, size, title)
 }
 
 func (t *Template) sendCoachPayment(bc *engine.BotContext, text string, price int, kind string, credits int, title string) {
@@ -948,7 +964,7 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 			t.showMain(bc)
 			return true
 		case "/help":
-			bc.Reply(ttext(bc, "coach.help", defaultHelp))
+			t.sendHelp(bc)
 			return true
 		}
 		// An unknown slash command must not fall through to the main-scene
@@ -1759,7 +1775,7 @@ func (t *Template) handleMain(bc *engine.BotContext, text string) {
 	case labelBuildPlan, labelStartAnswers:
 		t.resumeOnboarding(bc)
 	case labelHelp:
-		bc.Reply(ttext(bc, "coach.help", defaultHelp))
+		t.sendHelp(bc)
 	case labelImages:
 		t.showExerciseImages(bc)
 	case labelProfile:

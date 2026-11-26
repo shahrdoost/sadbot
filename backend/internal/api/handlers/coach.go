@@ -186,7 +186,7 @@ func (h *CoachHandler) GrantCredits(w http.ResponseWriter, r *http.Request) {
 // limits reads the bot's effective quota settings (fallbacks match the
 // template defaults).
 func (h *CoachHandler) limits(r *http.Request, botID uuid.UUID) (free, maxRev, pack int) {
-	free, maxRev, pack = 2, 10, 10
+	free, maxRev, pack = 2, 2, 10
 	if h.configs == nil {
 		return
 	}
