@@ -8,6 +8,7 @@
 package coach
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -876,10 +877,7 @@ func mediaOf(msg *telegram.Message) (fileID, name, mime string, size int64, ok b
 	if err := json.Unmarshal(msg.Document, &doc); err != nil || doc.FileID == "" {
 		return "", "", "", 0, false
 	}
-	mime = strings.ToLower(strings.TrimSpace(doc.MimeType))
-	if i := strings.Index(mime, ";"); i > 0 {
-		mime = strings.TrimSpace(mime[:i])
-	}
+	mime = normalizeMime(doc.MimeType)
 	name = doc.FileName
 	if name == "" {
 		switch mime {
@@ -889,7 +887,56 @@ func mediaOf(msg *telegram.Message) (fileID, name, mime string, size int64, ok b
 			name = "previous_plan"
 		}
 	}
+	// Clients (and Telegram itself) often send documents as
+	// application/octet-stream; fall back to the filename extension.
+	if mime == "" || mime == "application/octet-stream" {
+		mime = mimeFromName(name)
+	}
 	return doc.FileID, name, mime, doc.FileSize, true
+}
+
+func normalizeMime(mime string) string {
+	mime = strings.ToLower(strings.TrimSpace(mime))
+	if i := strings.Index(mime, ";"); i > 0 {
+		mime = strings.TrimSpace(mime[:i])
+	}
+	return mime
+}
+
+// sniffProgramMime detects the type from the bytes themselves. Telegram
+// clients sometimes send programs as application/octet-stream with a generic
+// name ("unnamed"), so the payload is the last reliable signal.
+func sniffProgramMime(data []byte) string {
+	switch {
+	case bytes.HasPrefix(data, []byte("%PDF-")):
+		return "application/pdf"
+	case len(data) >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF:
+		return "image/jpeg"
+	case bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")):
+		return "image/png"
+	case len(data) >= 12 && string(data[0:4]) == "RIFF" && string(data[8:12]) == "WEBP":
+		return "image/webp"
+	}
+	return ""
+}
+
+// mimeFromName infers the content type of the program files we accept.
+func mimeFromName(name string) string {
+	ext := strings.ToLower(name)
+	if i := strings.LastIndex(ext, "."); i >= 0 {
+		ext = ext[i:]
+	}
+	switch ext {
+	case ".pdf":
+		return "application/pdf"
+	case ".jpg", ".jpeg":
+		return "image/jpeg"
+	case ".png":
+		return "image/png"
+	case ".webp":
+		return "image/webp"
+	}
+	return ""
 }
 
 func programMimeOK(mime string) bool {
@@ -912,7 +959,13 @@ func (t *Template) HandleMedia(bc *engine.BotContext, msg *telegram.Message) boo
 		return true
 	}
 	fileID, name, mime, size, ok := mediaOf(msg)
-	if !ok || !programMimeOK(mime) {
+	if !ok {
+		bc.ReplyKBD(ttext(bc, "coach.programs.badtype", defaultProgBadType), programsRows)
+		return true
+	}
+	known := programMimeOK(mime)
+	if !known && mime != "" && mime != "application/octet-stream" {
+		log.Printf("[coach] reject media name=%q mime=%q", name, mime)
 		bc.ReplyKBD(ttext(bc, "coach.programs.badtype", defaultProgBadType), programsRows)
 		return true
 	}
@@ -944,8 +997,17 @@ func (t *Template) HandleMedia(bc *engine.BotContext, msg *telegram.Message) boo
 			"done", labelProgramsDone), programsRows)
 		return true
 	}
-	if mime == "" {
-		mime = ctype
+	if !known {
+		m := normalizeMime(ctype)
+		if !programMimeOK(m) {
+			m = sniffProgramMime(data)
+		}
+		if !programMimeOK(m) {
+			log.Printf("[coach] reject download name=%q ctype=%q bytes=%d", name, ctype, len(data))
+			bc.ReplyKBD(ttext(bc, "coach.programs.badtype", defaultProgBadType), programsRows)
+			return true
+		}
+		mime = m
 	}
 	summary, err := t.analyzeProgram(bc, data, mime, name)
 	if err != nil {

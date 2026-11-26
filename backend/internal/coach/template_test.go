@@ -543,6 +543,40 @@ func TestProgramRejectsUnsupportedFile(t *testing.T) {
 	}
 }
 
+func TestProgramAcceptsOctetStreamWithPDFName(t *testing.T) {
+	stub := &llmStub{reply: func(int, string) string { return "برنامهٔ قبلی: دویدن ۳ روز" }}
+	eng, sender, _, bot := newFixture(t, stub)
+
+	answerUntilLevel(t, eng, sender, bot, "🟡 متوسط")
+	sendUpdate(eng, sender, bot, documentUpdate("doc-pdf", "program.pdf", "application/octet-stream", 1024))
+
+	if !strings.Contains(sender.last().Text, "دریافت و تحلیل شد") {
+		t.Fatalf("octet-stream PDF was not accepted: %q", sender.last().Text)
+	}
+	if stub.callCount() != 1 {
+		t.Fatalf("llm calls = %d, want 1", stub.callCount())
+	}
+	if body := stub.body(0); !strings.Contains(body, "data:application/pdf;base64") {
+		t.Fatalf("PDF not sent as a file block: %s", body)
+	}
+}
+
+func TestProgramSniffsPDFWhenNameIsGeneric(t *testing.T) {
+	stub := &llmStub{reply: func(int, string) string { return "برنامهٔ قبلی: اسکات ۳×۱۰" }}
+	eng, sender, _, bot := newFixture(t, stub)
+
+	answerUntilLevel(t, eng, sender, bot, "🟡 متوسط")
+	// Telegram clients may send the file as octet-stream with a generic name.
+	sendUpdate(eng, sender, bot, documentUpdate("doc-generic", "unnamed", "application/octet-stream", 740))
+
+	if !strings.Contains(sender.last().Text, "دریافت و تحلیل شد") {
+		t.Fatalf("generic PDF was not accepted: %q", sender.last().Text)
+	}
+	if body := stub.body(0); !strings.Contains(body, "data:application/pdf;base64") {
+		t.Fatalf("PDF not sent as a file block: %s", body)
+	}
+}
+
 func TestProgramsCanBeSkipped(t *testing.T) {
 	stub := &llmStub{}
 	eng, sender, users, bot := newFixture(t, stub)

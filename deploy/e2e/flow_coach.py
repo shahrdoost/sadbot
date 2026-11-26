@@ -18,6 +18,7 @@ import time
 sys.path.insert(0, "/app")
 
 from telethon import TelegramClient  # noqa: E402
+from telethon.tl.types import DocumentAttributeFilename  # noqa: E402
 
 ACCOUNT_ID = "9d65f63e35f447ebb1e3d077a6e5184b"
 BOT = os.environ.get("COACH_BOT", "smartcoatch_bot").lstrip("@")
@@ -91,8 +92,10 @@ class D:
 
     async def file(self, data, name, caption="", wait=150.0):
         before = await self.snap()
-        await self.c.send_file(self.e, io.BytesIO(data), file_name=name,
-                               force_document=True, caption=caption)
+        await self.c.send_file(
+            self.e, io.BytesIO(data), force_document=True, caption=caption,
+            mime_type="application/pdf",
+            attributes=[DocumentAttributeFilename(name)])
         return await self._collect(before, wait)
 
     def labels(self):
