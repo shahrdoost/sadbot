@@ -2,7 +2,7 @@
 
 منبع: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) — لایسنس **Unlicense / public domain**.
 
-تعداد حرکات نگاشت‌شده: **132**. تصاویر از CDN jsDelivr سرو می‌شوند:
+تعداد حرکات نگاشت‌شده: **138**. تصاویر از CDN jsDelivr سرو می‌شوند:
 
 `https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/<exercise>/0.jpg`
 
@@ -139,8 +139,14 @@
 | 127 | چرخش مچ دست | Wrist Circles | `Wrist_Circles/0.jpg` |
 | 128 | چرخش لگن | Standing Hip Circles | `Standing_Hip_Circles/0.jpg` |
 | 129 | اداکتور | Cable Hip Adduction | `Cable_Hip_Adduction/0.jpg` |
-| 130 | شکم سیم‌کش ایستاده | Standing Rope Crunch | `Standing_Rope_Crunch/0.jpg` |
-| 131 | پیاده‌روی | Trail Running/Walking | `Trail_Running_Walking/0.jpg` |
-| 132 | دویدن روی تردمیل | Running, Treadmill | `Running_Treadmill/0.jpg` |
+| 130 | ابداکتور | Thigh Abductor | `Thigh_Abductor/0.jpg` |
+| 131 | شکم سیم‌کش ایستاده | Standing Rope Crunch | `Standing_Rope_Crunch/0.jpg` |
+| 132 | پیاده‌روی | Trail Running/Walking | `Trail_Running_Walking/0.jpg` |
+| 133 | دویدن روی تردمیل | Running, Treadmill | `Running_Treadmill/0.jpg` |
+| 134 | جلو بازو سیم‌کش | Standing Biceps Cable Curl | `Standing_Biceps_Cable_Curl/0.jpg` |
+| 135 | پشت بازو دمبل بالای سر | Seated Triceps Press | `Seated_Triceps_Press/0.jpg` |
+| 136 | فلای کابل از بالا | Incline Cable Flye | `Incline_Cable_Flye/0.jpg` |
+| 137 | دیپ دستگاه | Dip Machine | `Dip_Machine/0.jpg` |
+| 138 | شنای الماسی | Push-Ups - Close Triceps Position | `Push-Ups_-_Close_Triceps_Position/0.jpg` |
 
 > توجه: چند حرکت (مثل کشش‌های ترکیبی یا حرکات خیلی خاص) ممکن است تصویر دقیق نداشته باشند؛ در این حالت نزدیک‌ترین حرکت از دیتاست انتخاب شده یا (اگر تطبیق قطعی نبود) عکسی نمایش داده نمی‌شود.

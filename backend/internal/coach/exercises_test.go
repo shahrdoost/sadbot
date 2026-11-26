@@ -22,8 +22,8 @@ func TestExerciseDataLoads(t *testing.T) {
 		}
 		ids[a.ref.ID] = true
 	}
-	if len(ids) < 80 {
-		t.Fatalf("distinct exercises = %d, want >= 80", len(ids))
+	if len(ids) < 130 {
+		t.Fatalf("distinct exercises = %d, want >= 130", len(ids))
 	}
 }
 
@@ -40,6 +40,23 @@ func TestMatchExerciseFromPlanLines(t *testing.T) {
 		{"پشت بازو طناب (Triceps Rope Pushdown) ۳×۱۵", "Triceps_Pushdown_-_Rope_Attachment"},
 		{"بالا آوردن پا آویزان (Hanging Leg Raise) ۳×۱۲", "Hanging_Leg_Raise"},
 		{"طناب زدن ۵ دقیقه", "Rope_Jumping"},
+		// Real-plan aliases that previously resolved to the wrong movement.
+		{"۳. فلای سینه کابل از بالا (High to Low): ۳×۱۵", "Incline_Cable_Flye"},
+		{"۲. زیربغل قایقی: ۳×۱۲", "Seated_Cable_Rows"},
+		{"رومانین ددلیفت ۳×۱۰", "Romanian_Deadlift"},
+		{"۷. پشت بازو دمبل بالای سر دو دست ۳×۱۲", "Seated_Triceps_Press"},
+		{"۹. جلو بازو سیم‌کش ۳×۱۲", "Standing_Biceps_Cable_Curl"},
+		{"۳. فلای سینه کابل ۳×۱۵", "Flat_Bench_Cable_Flyes"},
+		{"۴. فیس پول (Face Pull) ۳×۱۵", "Face_Pull"},
+		{"۳. زیربغل دمبل یک‌دست روی نیمکت ۳×۱۲", "One-Arm_Dumbbell_Row"},
+		{"۷. ابداکتور ماشین (خارج ران) ۳×۱۵", "Thigh_Abductor"},
+		{"۸. دیپ روی دستگاه (Assisted) یا شنای الماسی ۳×۱۰", "Dip_Machine"},
+		{"کشش ساق ۳۰ ثانیه هر طرف", "Calf_Stretch_Hands_Against_Wall"},
+		// The English name must beat a generic Persian heading.
+		{"پشت بازو (Rope Extension) ۳×۱۵", "Triceps_Pushdown_-_Rope_Attachment"},
+		// Generic body words alone must not become an exercise.
+		{"طناب ۲ دقیقه", ""},
+		{"ساق ۱۵ تکرار", ""},
 		// Headings and rest notes must not produce bogus exercises.
 		{"روز ۱: سینه و پشت بازو", ""},
 		{"استراحت ۶۰ ثانیه", ""},
@@ -82,6 +99,47 @@ func TestExerciseImagesForPlanDedupesAndKeepsOrder(t *testing.T) {
 	}
 }
 
+func TestExerciseImagesOnlyUseMainSection(t *testing.T) {
+	plan := `📅 روز ۱ — سینه
+گرم‌کردن (۱۰ دقیقه):
+• ۷ دقیقه تردمیل
+• چرخش شانه ۲۰ بار
+حرکات اصلی:
+۱. پرس سینه دمبل
+۲. فلای سینه کابل از بالا (High to Low)
+کاردیو پایانی:
+• ۲۵ دقیقه تردمیل
+سردکردن:
+• کشش سینه
+
+📅 روز ۲ — پا
+گرم‌کردن:
+• ۵ دقیقه الپتیکال
+حرکات اصلی:
+۱. اسکات گابلت (Goblet Squat)
+• ۳ ست × ۱۲
+سردکردن:
+• کشش چهارسر`
+	refs := exerciseImagesForPlan(plan)
+	want := []string{"Dumbbell_Bench_Press", "Incline_Cable_Flye", "Goblet_Squat"}
+	if len(refs) != len(want) {
+		t.Fatalf("refs = %d (%+v), want %d", len(refs), refs, len(want))
+	}
+	for i := range want {
+		if refs[i].ID != want[i] {
+			t.Errorf("refs[%d] = %s, want %s", i, refs[i].ID, want[i])
+		}
+	}
+}
+
+func TestExerciseImagesFallBackWithoutMainSection(t *testing.T) {
+	plan := `روز ۱: اسکات ۳×۱۰، پرس سینه دمبل ۳×۸`
+	refs := exerciseImagesForPlan(plan)
+	if len(refs) != 2 {
+		t.Fatalf("refs = %d (%+v), want 2", len(refs), refs)
+	}
+}
+
 func TestImagesButtonSendsAlbum(t *testing.T) {
 	stub := &llmStub{reply: func(int, string) string {
 		return "🔥 برنامهٔ تست\n\nروز ۱: اسکات ۳×۱۰، پرس سینه دمبل ۳×۸"
@@ -94,6 +152,10 @@ func TestImagesButtonSendsAlbum(t *testing.T) {
 	sender.mu.Lock()
 	albums := make([][]engine.PhotoItem, len(sender.albums))
 	copy(albums, sender.albums)
+	texts := make([]string, 0, len(sender.sent))
+	for _, m := range sender.sent {
+		texts = append(texts, m.Text)
+	}
 	sender.mu.Unlock()
 	if len(albums) == 0 {
 		t.Fatalf("no album sent for %q", labelImages)
@@ -103,9 +165,23 @@ func TestImagesButtonSendsAlbum(t *testing.T) {
 		joined.WriteString(it.Caption)
 		joined.WriteString("\n")
 	}
-	for _, want := range []string{"اسکات", "پرس سینه دمبل"} {
+	for _, want := range []string{"۱) اسکات", "۲) پرس سینه دمبل"} {
 		if !strings.Contains(joined.String(), want) {
 			t.Errorf("album captions missing %q: %s", want, joined.String())
+		}
+	}
+	var legend string
+	for _, text := range texts {
+		if strings.Contains(text, "حرکات ۱ تا ۲ از ۲") {
+			legend = text
+		}
+	}
+	if legend == "" {
+		t.Fatalf("no numbered legend sent, got texts: %v", texts)
+	}
+	for _, want := range []string{"۱) اسکات", "۲) پرس سینه دمبل"} {
+		if !strings.Contains(legend, want) {
+			t.Errorf("legend missing %q: %s", want, legend)
 		}
 	}
 }

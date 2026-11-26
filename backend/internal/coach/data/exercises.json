@@ -185,6 +185,7 @@
    "aliases": [
     "ددلیفت رومانیایی",
     "رومانیایی",
+    "رومانین",
     "rdl",
     "romanian deadlift",
     "dumbbell romanian deadlift",
@@ -356,8 +357,8 @@
     "لت پولی",
     "لت سیم‌کش",
     "لت از جلو",
-    "زیربغل",
-    "زیر بغل",
+    "زیربغل سیم‌کش",
+    "زیربغل پولی",
     "lat pulldown",
     "lat pull down",
     "wide grip lat pulldown",
@@ -374,6 +375,7 @@
     "قایقی کابل",
     "قایقی نشسته",
     "قایقی",
+    "زیربغل قایقی",
     "پارویی با کش",
     "قایقی با کش",
     "seated cable row",
@@ -408,6 +410,9 @@
     "قایقی دمبل",
     "پارویی دمبل",
     "دمبل تک دست",
+    "زیربغل دمبل",
+    "زیربغل یک‌دست",
+    "زیربغل تک‌دست",
     "one arm dumbbell row",
     "single arm dumbbell row",
     "one-arm dumbbell row"
@@ -554,6 +559,8 @@
    "image": "Barbell_Incline_Bench_Press_-_Medium_Grip/0.jpg",
    "aliases": [
     "پرس بالاسینه هالتر",
+    "پرس بالا سینه هالتر",
+    "پرس بالا سینه",
     "incline bench press",
     "incline barbell bench press",
     "Barbell Incline Bench Press - Medium Grip"
@@ -578,7 +585,6 @@
    "image": "Pushups/0.jpg",
    "aliases": [
     "شنا",
-    "شنای",
     "شنای روی زانو",
     "شنای سبک",
     "پوش آپ",
@@ -622,7 +628,6 @@
    "image": "Dumbbell_Flyes/0.jpg",
    "aliases": [
     "فلای دمبل",
-    "فلای",
     "سینه پروانه دمبل",
     "dumbbell fly",
     "dumbbell flyes"
@@ -635,6 +640,7 @@
    "image": "Flat_Bench_Cable_Flyes/0.jpg",
    "aliases": [
     "فلای کابل",
+    "فلای سینه کابل",
     "کراس اور",
     "cable fly",
     "cable flyes",
@@ -901,7 +907,10 @@
    "aliases": [
     "پشت بازو طناب",
     "پشت بازو با طناب",
+    "پشت بازو کابل",
+    "پشت بازو از بالا",
     "rope pushdown",
+    "rope extension",
     "triceps rope pushdown",
     "triceps pushdown rope attachment",
     "Triceps Pushdown - Rope Attachment"
@@ -1048,7 +1057,7 @@
    "aliases": [
     "ساق ایستاده",
     "ساق پا ایستاده",
-    "ساق",
+    "ساق پا",
     "calf raise",
     "standing calf raise",
     "standing calf raises"
@@ -1237,7 +1246,7 @@
    "image": "Rope_Jumping/0.jpg",
    "aliases": [
     "طناب زدن",
-    "طناب",
+    "طناب‌بازی",
     "jump rope",
     "rope jumping"
    ]
@@ -1600,6 +1609,19 @@
    ]
   },
   {
+   "id": "Thigh_Abductor",
+   "fa": "ابداکتور",
+   "en": "Thigh Abductor",
+   "image": "Thigh_Abductor/0.jpg",
+   "aliases": [
+    "ابداکتور",
+    "ابداکتور ماشین",
+    "خارج ران",
+    "hip abduction",
+    "thigh abductor"
+   ]
+  },
+  {
    "id": "Standing_Rope_Crunch",
    "fa": "شکم سیم‌کش ایستاده",
    "en": "Standing Rope Crunch",
@@ -1635,6 +1657,75 @@
     "running",
     "treadmill running",
     "Running, Treadmill"
+   ]
+  },
+  {
+   "id": "Standing_Biceps_Cable_Curl",
+   "fa": "جلو بازو سیم‌کش",
+   "en": "Standing Biceps Cable Curl",
+   "image": "Standing_Biceps_Cable_Curl/0.jpg",
+   "aliases": [
+    "جلو بازو سیم‌کش",
+    "جلو بازو کابل",
+    "جلو بازو سیم‌کش کابل",
+    "جلو بازو از پایین",
+    "standing cable curl",
+    "standing biceps cable curl"
+   ]
+  },
+  {
+   "id": "Seated_Triceps_Press",
+   "fa": "پشت بازو دمبل بالای سر",
+   "en": "Seated Triceps Press",
+   "image": "Seated_Triceps_Press/0.jpg",
+   "aliases": [
+    "پشت بازو دمبل بالای سر",
+    "پشت بازو بالای سر",
+    "پشت بازو دمبل",
+    "overhead dumbbell extension",
+    "dumbbell overhead triceps extension",
+    "seated triceps press"
+   ]
+  },
+  {
+   "id": "Incline_Cable_Flye",
+   "fa": "فلای کابل از بالا",
+   "en": "Incline Cable Flye",
+   "image": "Incline_Cable_Flye/0.jpg",
+   "aliases": [
+    "فلای کابل از بالا",
+    "فلای سینه کابل از بالا",
+    "high to low",
+    "incline cable flye",
+    "incline cable fly"
+   ]
+  },
+  {
+   "id": "Dip_Machine",
+   "fa": "دیپ دستگاه",
+   "en": "Dip Machine",
+   "image": "Dip_Machine/0.jpg",
+   "aliases": [
+    "دیپ دستگاه",
+    "دیپ روی دستگاه",
+    "دستگاه دیپ",
+    "assisted dip",
+    "dip machine"
+   ]
+  },
+  {
+   "id": "Push-Ups_-_Close_Triceps_Position",
+   "fa": "شنای الماسی",
+   "en": "Push-Ups - Close Triceps Position",
+   "image": "Push-Ups_-_Close_Triceps_Position/0.jpg",
+   "aliases": [
+    "شنای الماسی",
+    "الماسی",
+    "الماسی‌رو",
+    "diamond push up",
+    "diamond push-up",
+    "close triceps push up",
+    "Push-Ups - Close Triceps Position"
    ]
   }
  ]

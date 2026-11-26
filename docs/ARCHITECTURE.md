@@ -168,7 +168,7 @@ type Priced         interface { DefaultPrices() []byte }  // قیمت‌ها/ت�
 - سهمیه و پرداخت در `state.data.quotas`: ۲ برنامهٔ رایگان، سپس ۲۵۰٬۰۰۰ تومان برای هر برنامه؛ ۱۰ اصلاح رایگان per plan و بستهٔ ۱۰ اصلاح = ۱۵۰٬۰۰۰ تومان (`coach_plan` / `coach_revisions` در همان `payment.Service` و درگاه catroom)
 - تولید و اصلاح برنامه با `internal/llm` (OpenAI-compatible، env `LLM_*`) و پرامپت ایمنی‌محور؛ مدل مربی با `COACH_LLM_MODEL` جدا قابل تنظیم است
 - بودجهٔ context برای کاهش هزینه: در برنامهٔ جدید فقط ۴ تحلیل آخر (هرکدام ≤۷۰۰ کاراکتر، سقف ~۳۰۰۰) و در اصلاح فقط فایل‌های بعد از برنامهٔ فعلی (`plan_prev_count`) به مدل می‌رود؛ تاریخچهٔ کامل در state/پنل می‌ماند
-- تصاویر حرکات: نگاشت محلی از دیتاست public-domain free-exercise-db (`data/exercises.json`) و ارسال آلبوم تلگرام با دکمهٔ «🖼 عکس حرکات»؛ بدون مصرف توکن LLM
+- تصاویر حرکات: نگاشت محلی از دیتاست public-domain free-exercise-db (`data/exercises.json`) و ارسال آلبوم تلگرام با دکمهٔ «🖼 عکس حرکات»؛ فقط بخش «حرکات اصلی» (اگر علامت‌گذاری شده باشد)، با راهنمای شماره‌دار قبل از هر آلبوم؛ بدون مصرف توکن LLM
 - پنل ادمین اختصاصی: `GET /bots/{id}/coach/users`، `GET /bots/{id}/coach/users/{userID}` و `POST .../credits` (اعطای دستی برنامه/بستهٔ اصلاح) — داده‌ها از state همان کاربر خوانده می‌شوند
 - جزئیات: [COACH_TEMPLATE.md](./COACH_TEMPLATE.md)
 

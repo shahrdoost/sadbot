@@ -231,8 +231,9 @@ func (t *Template) DefaultTexts() []byte {
 		"coach.history.plans": "🏋️ برنامه‌های ساخته‌شده:",
 		"coach.history.plan_new": "برنامهٔ جدید",
 		"coach.history.plan_rev": "اصلاح",
-		"coach.images.title": "🖼 تصاویر {n} حرکت این برنامه:",
-		"coach.images.empty": "برای حرکات این برنامه عکسی پیدا نشد.\n\nاگر نام انگلیسی حرکت را می‌دانی، همان را در گوگل یا یوتیوب جستجو کن.",
+		"coach.images.title":  "🖼 تصاویر {n} حرکت این برنامه:",
+		"coach.images.legend": "🖼 حرکات {from} تا {to} از {total}:",
+		"coach.images.empty":  "برای حرکات این برنامه عکسی پیدا نشد.\n\nاگر نام انگلیسی حرکت را می‌دانی، همان را در گوگل یا یوتیوب جستجو کن.",
 		"coach.quota.plan": "🎁 سهمیهٔ ۲ برنامهٔ رایگانت تمام شده.\n\nبرای ساخت برنامهٔ جدید {price} تومان پرداخت کن. بعد از پرداخت، «📝 ساخت برنامه» رو بزن.",
 		"coach.quota.revisions": "✏️ ۱۰ اصلاح این برنامه تموم شده.\n\nبرای ۱۰ اصلاح جدید {price} تومان پرداخت کن. بعد از پرداخت، «✏️ اصلاح برنامه» رو بزن.",
 		"coach.pay.plan_title": "💳 خرید برنامهٔ جدید",
@@ -306,6 +307,7 @@ var (
 	defaultPlanNewKind    = textDefaults["coach.history.plan_new"]
 	defaultPlanRevKind    = textDefaults["coach.history.plan_rev"]
 	defaultImagesTitle    = textDefaults["coach.images.title"]
+	defaultImagesLegend   = textDefaults["coach.images.legend"]
 	defaultImagesEmpty    = textDefaults["coach.images.empty"]
 	defaultQuotaPlan      = textDefaults["coach.quota.plan"]
 	defaultQuotaRevs      = textDefaults["coach.quota.revisions"]
@@ -1785,9 +1787,27 @@ func (t *Template) showExerciseImages(bc *engine.BotContext) {
 		if end > len(refs) {
 			end = len(refs)
 		}
+		// Telegram only shows the first caption in an album grid, so send a
+		// numbered legend before the photos and number every caption too.
+		if end-start > 1 {
+			var legend strings.Builder
+			legend.WriteString(fill(ttext(bc, "coach.images.legend", defaultImagesLegend),
+				"from", faDigitsStr(strconv.Itoa(start+1)),
+				"to", faDigitsStr(strconv.Itoa(end)),
+				"total", faDigitsStr(strconv.Itoa(len(refs)))))
+			for i := start; i < end; i++ {
+				fmt.Fprintf(&legend, "\n%s) %s (%s)",
+					faDigitsStr(strconv.Itoa(i+1)), refs[i].FA, refs[i].EN)
+			}
+			bc.Reply(legend.String())
+		}
 		items := make([]engine.PhotoItem, 0, end-start)
-		for _, r := range refs[start:end] {
-			items = append(items, engine.PhotoItem{URL: r.URL, Caption: r.FA + " (" + r.EN + ")"})
+		for i := start; i < end; i++ {
+			r := refs[i]
+			items = append(items, engine.PhotoItem{
+				URL:     r.URL,
+				Caption: fmt.Sprintf("%s) %s (%s)", faDigitsStr(strconv.Itoa(i+1)), r.FA, r.EN),
+			})
 		}
 		bc.SendPhotoAlbum(items)
 	}

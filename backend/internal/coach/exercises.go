@@ -121,8 +121,8 @@ func planExerciseSegments(plan string) []string {
 
 var exerciseSkipPrefixes = []string{
 	"روز", "هفته", "جلسه", "برنامه", "هدف", "نکته", "توجه",
-	"گرم کردن", "سرد کردن", "استراحت", "مدت", "زمان", "تکرار",
-	"ست", "دقیقه", "ثانیه", "تمپو", "شدت", "RIR",
+	"گرم کردن", "گرمکردن", "سرد کردن", "سردکردن", "استراحت",
+	"مدت", "زمان", "تکرار", "ست", "دقیقه", "ثانیه", "تمپو", "شدت", "RIR",
 }
 
 func exerciseCandidate(segment string) string {
@@ -171,16 +171,23 @@ func hasSetCue(s string) bool {
 }
 
 // matchExercise resolves one plan segment to a known movement. The English
-// name in parentheses is tried first (the model usually includes it), then the
-// Persian heading. Aliases are indexed longest-first, so «پرس سینه دمبل» wins
-// over «پرس سینه».
+// name in parentheses is tried first: the model usually includes it, and
+// Persian headings often contain generic words («زیربغل»، «فلای»، «ساق»)
+// that would otherwise win over the exact movement. Then the Persian heading.
+// Aliases are indexed longest-first, so «پرس سینه دمبل» wins over «پرس سینه».
 func matchExercise(segment string) (exerciseRef, bool) {
 	loadExerciseIndex()
 	if len(exerciseIndex) == 0 {
 		return exerciseRef{}, false
 	}
-	head := exerciseCandidate(segment)
 	candidates := []string{}
+	// Exact English movement names first, in the order the model wrote them.
+	for _, m := range exerciseParen.FindAllStringSubmatch(segment, -1) {
+		if strings.TrimSpace(m[1]) != "" {
+			candidates = append(candidates, m[1])
+		}
+	}
+	head := exerciseCandidate(segment)
 	if !skippedExerciseHead(head) {
 		candidates = append(candidates, head)
 	}
@@ -190,11 +197,6 @@ func matchExercise(segment string) (exerciseRef, bool) {
 		tail := strings.TrimSpace(segment[i+1:])
 		if skippedExerciseHead(head) && hasSetCue(tail) {
 			candidates = append(candidates, tail)
-		}
-	}
-	for _, m := range exerciseParen.FindAllStringSubmatch(segment, -1) {
-		if strings.TrimSpace(m[1]) != "" {
-			candidates = append(candidates, m[1])
 		}
 	}
 	for _, c := range candidates {
@@ -211,12 +213,79 @@ func matchExercise(segment string) (exerciseRef, bool) {
 	return exerciseRef{}, false
 }
 
+// planSection classifies a plan line as a day header, the main-exercise block,
+// or another block (warm-up, cardio, cool-down). Plans that don't mark a main
+// block keep every line — see planMainLines.
+type planSection int
+
+const (
+	sectionNone planSection = iota
+	sectionDay
+	sectionMain
+	sectionOther
+)
+
+func planSectionOf(line string) planSection {
+	n := normalizeExercise(line)
+	if n == "" {
+		return sectionNone
+	}
+	// Drop list numbering so «۱. حرکات اصلی» still reads as a header.
+	n = strings.TrimLeft(n, "0123456789۰۱۲۳۴۵۶۷۸۹ ")
+	switch {
+	case n == "روز" || strings.HasPrefix(n, "روز "):
+		return sectionDay
+	case n == "حرکات اصلی" || strings.HasPrefix(n, "حرکات اصلی "):
+		return sectionMain
+	case strings.HasPrefix(n, "گرم کردن"),
+		strings.HasPrefix(n, "گرمکردن"),
+		strings.HasPrefix(n, "سرد کردن"),
+		strings.HasPrefix(n, "سردکردن"),
+		strings.HasPrefix(n, "کاردیو پایانی"),
+		strings.HasPrefix(n, "تمرین هوازی"),
+		strings.HasPrefix(n, "کشش پایانی"):
+		return sectionOther
+	}
+	return sectionNone
+}
+
+// planMainLines keeps only «حرکات اصلی» blocks when a plan marks them, so the
+// image list isn't flooded by warm-up, cardio and cool-down movements. Plans
+// without that marker return every line unchanged.
+func planMainLines(plan string) []string {
+	lines := strings.Split(plan, "\n")
+	hasMain := false
+	for _, line := range lines {
+		if planSectionOf(line) == sectionMain {
+			hasMain = true
+			break
+		}
+	}
+	if !hasMain {
+		return lines
+	}
+	out := make([]string, 0, len(lines))
+	inMain := false
+	for _, line := range lines {
+		switch planSectionOf(line) {
+		case sectionDay, sectionOther:
+			inMain = false
+		case sectionMain:
+			inMain = true
+		}
+		if inMain && strings.TrimSpace(line) != "" {
+			out = append(out, line)
+		}
+	}
+	return out
+}
+
 // exerciseImagesForPlan returns the distinct movements of a plan, in order,
 // capped so one tap never floods the chat with dozens of photos.
 func exerciseImagesForPlan(plan string) []exerciseRef {
 	seen := map[string]bool{}
 	out := make([]exerciseRef, 0, 12)
-	for _, segment := range planExerciseSegments(plan) {
+	for _, segment := range planExerciseSegments(strings.Join(planMainLines(plan), "\n")) {
 		ref, ok := matchExercise(segment)
 		if !ok || seen[ref.ID] {
 			continue
