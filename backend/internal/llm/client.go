@@ -81,6 +81,17 @@ func (c *Client) sleepFor(d time.Duration) {
 	time.Sleep(d)
 }
 
+// backoffFor is the pause after a failed attempt. A heavy request (a scanned
+// PDF) can need longer than a plain text turn, so the second pause is longer.
+func backoffFor(attempt int) time.Duration {
+	switch attempt {
+	case 1:
+		return 2 * time.Second
+	default:
+		return 6 * time.Second
+	}
+}
+
 // NewFromEnv builds a client from LLM_* env vars (all optional).
 // LLM_TEMPERATURE defaults to 0 (model default) — set 0.3 to match
 // sadcontent's cleaning calls.
@@ -152,10 +163,12 @@ func (c *Client) Chat(ctx context.Context, system string, history []Message) (st
 	if err != nil {
 		return "", err
 	}
-	// Gateways occasionally return a transient 5xx (observed from the coach
-	// provider). Retry those twice before surfacing the error.
+	// Gateways occasionally return a transient 5xx — sometimes for a heavy
+	// multimodal request minute. Retry those (and dropped connections) a few
+	// times with a growing pause before surfacing the error.
 	var raw []byte
 	status := 0
+	var lastErr error
 	for attempt := 1; attempt <= 3; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/chat/completions", bytes.NewReader(body))
 		if err != nil {
@@ -165,26 +178,37 @@ func (c *Client) Chat(ctx context.Context, system string, history []Message) (st
 		req.Header.Set("Authorization", "Bearer "+c.apiKey)
 		resp, err := c.http.Do(req)
 		if err != nil {
-			return "", err
+			// A dropped connection is as transient as a 5xx, unless the caller
+			// cancelled or the deadline passed.
+			lastErr = err
+			if ctx.Err() != nil || attempt == 3 {
+				return "", err
+			}
+			c.sleepFor(backoffFor(attempt))
+			continue
 		}
 		raw, err = io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 		resp.Body.Close()
 		if err != nil {
-			return "", err
+			lastErr = err
+			if ctx.Err() != nil || attempt == 3 {
+				return "", err
+			}
+			c.sleepFor(backoffFor(attempt))
+			continue
 		}
+		lastErr = nil
 		status = resp.StatusCode
 		if status != http.StatusInternalServerError && status != http.StatusBadGateway &&
 			status != http.StatusServiceUnavailable && status != http.StatusGatewayTimeout {
 			break
 		}
 		if attempt < 3 {
-			select {
-			case <-ctx.Done():
-				return "", ctx.Err()
-			default:
-			}
-			c.sleepFor(time.Duration(attempt) * time.Second)
+			c.sleepFor(backoffFor(attempt))
 		}
+	}
+	if lastErr != nil {
+		return "", lastErr
 	}
 	if status != http.StatusOK {
 		return "", fmt.Errorf("llm http %d", status)

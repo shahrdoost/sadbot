@@ -91,7 +91,7 @@ func TestChat_RetriesTransient5xx(t *testing.T) {
 	if got != "ok" || calls != 3 {
 		t.Fatalf("got %q after %d calls", got, calls)
 	}
-	if len(waits) != 2 || waits[0] != time.Second || waits[1] != 2*time.Second {
+	if len(waits) != 2 || waits[0] != 2*time.Second || waits[1] != 6*time.Second {
 		t.Fatalf("backoff = %v", waits)
 	}
 }
@@ -111,6 +111,38 @@ func TestChat_GivesUpAfterThree5xx(t *testing.T) {
 	}
 	if calls != 3 {
 		t.Fatalf("calls = %d, want 3", calls)
+	}
+}
+
+func TestChat_RetriesDroppedConnection(t *testing.T) {
+	var calls int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls == 1 {
+			// close the connection without a response (gateway reset)
+			hj, ok := w.(http.Hijacker)
+			if !ok {
+				t.Fatal("hijacker unavailable")
+			}
+			conn, _, err := hj.Hijack()
+			if err == nil {
+				conn.Close()
+			}
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"choices": []map[string]any{{"message": map[string]any{"role": "assistant", "content": "ok"}}},
+		})
+	}))
+	defer srv.Close()
+	c := &Client{baseURL: srv.URL, apiKey: "k", model: "m", http: srv.Client(),
+		sleep: func(time.Duration) {}}
+	got, err := c.Chat(context.Background(), "s", nil)
+	if err != nil {
+		t.Fatalf("Chat: %v", err)
+	}
+	if got != "ok" || calls != 2 {
+		t.Fatalf("got %q after %d calls", got, calls)
 	}
 }
 
