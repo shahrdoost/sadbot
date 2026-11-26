@@ -32,6 +32,18 @@ type PhotoSender interface {
 	SendPhoto(ctx context.Context, chatID int64, fileID, caption string, kbd json.RawMessage) (*telegram.Message, error)
 }
 
+// PhotoItem is one photo of an album.
+type PhotoItem struct {
+	URL     string
+	Caption string
+}
+
+// AlbumSender is an optional Sender capability for sending several photos in
+// one Telegram media group (no chat-flooding, one API call per 10 items).
+type AlbumSender interface {
+	SendPhotoAlbum(ctx context.Context, chatID int64, items []PhotoItem) ([]*telegram.Message, error)
+}
+
 // CaptionEditor is an optional Sender capability: photo/media messages must
 // be edited via caption — editMessageText fails on them. Browse uses it to
 // close photo cards.
@@ -756,6 +768,39 @@ func (bc *BotContext) SendPhotoKBD(chatID int64, fileID, caption string, rows []
 	}
 	_ = bc.events.Insert(context.Background(), bc.BotID, bc.UserID, domain.EventOutboundMessage, &caption, mustMeta(map[string]any{"msg_id": msg.MessageID, "photo": true}))
 	return msg
+}
+
+// SendPhotoAlbum sends 2–10 photos in one media group. Senders without album
+// support fall back to single photos, then to text, so the user still gets
+// something. Returns the number of photos actually delivered.
+func (bc *BotContext) SendPhotoAlbum(items []PhotoItem) int {
+	if len(items) == 0 {
+		return 0
+	}
+	// Telegram rejects media groups with a single item.
+	if len(items) == 1 {
+		if bc.SendPhotoKBD(bc.ChatID, items[0].URL, items[0].Caption, nil) != nil {
+			return 1
+		}
+		return 0
+	}
+	if as, ok := bc.Sender.(AlbumSender); ok {
+		if _, err := as.SendPhotoAlbum(context.Background(), bc.ChatID, items); err == nil {
+			empty := ""
+			_ = bc.events.Insert(context.Background(), bc.BotID, bc.UserID, domain.EventOutboundMessage,
+				&empty, mustMeta(map[string]any{"album": true, "count": len(items)}))
+			return len(items)
+		} else {
+			log.Printf("[engine] send album: %v", err)
+		}
+	}
+	sent := 0
+	for _, it := range items {
+		if bc.SendPhotoKBD(bc.ChatID, it.URL, it.Caption, nil) != nil {
+			sent++
+		}
+	}
+	return sent
 }
 
 // SendKBDTo sends text + reply keyboard to an arbitrary chat.

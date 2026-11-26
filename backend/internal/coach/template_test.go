@@ -32,6 +32,7 @@ type recSender struct {
 	mu      sync.Mutex
 	sent    []recMsg
 	deleted []int64
+	albums  [][]engine.PhotoItem
 }
 
 func (r *recSender) Send(ctx context.Context, chatID int64, text string, kbd json.RawMessage, replyTo int64) (*telegram.Message, error) {
@@ -46,6 +47,17 @@ func (r *recSender) Edit(ctx context.Context, chatID, msgID int64, text string, 
 }
 
 func (r *recSender) AnswerCallback(ctx context.Context, callbackID, text string) error { return nil }
+
+func (r *recSender) SendPhotoAlbum(ctx context.Context, chatID int64, items []engine.PhotoItem) ([]*telegram.Message, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.albums = append(r.albums, items)
+	out := make([]*telegram.Message, len(items))
+	for i := range items {
+		out[i] = &telegram.Message{MessageID: int64(1000 + i), Chat: telegram.Chat{ID: chatID}}
+	}
+	return out, nil
+}
 
 func (r *recSender) Delete(ctx context.Context, chatID, msgID int64) error {
 	r.mu.Lock()

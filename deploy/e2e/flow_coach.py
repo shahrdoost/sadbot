@@ -106,6 +106,23 @@ class D:
                     out.append((getattr(b, "text", "") or "").strip())
         return out
 
+    async def ids(self):
+        return {m.id async for m in self.c.iter_messages(self.e, limit=60)}
+
+    async def photos_since(self, before, wait=20.0):
+        deadline = time.time() + wait
+        got = {}
+        while time.time() < deadline:
+            msgs = [m async for m in self.c.iter_messages(self.e, limit=60)]
+            got = {m.id: m for m in msgs if not m.out and m.id not in before and m.photo}
+            if got:
+                await asyncio.sleep(3.0)
+                msgs = [m async for m in self.c.iter_messages(self.e, limit=60)]
+                got = {m.id: m for m in msgs if not m.out and m.id not in before and m.photo}
+                break
+            await asyncio.sleep(2.0)
+        return list(got.values())
+
 
 def make_pdf(lines):
     """Tiny one-page PDF with Helvetica text (for the programs upload test)."""
@@ -210,6 +227,15 @@ async def main():
         rec("plan-keyboard", {"ok": False, "texts": [str(main_labels)]})
     else:
         rec("plan-keyboard", {"ok": True, "texts": [str(main_labels)]})
+
+    # Every movement in the plan should come with its picture (media group).
+    before_photos = await d.ids()
+    r = await d.send("🖼 عکس حرکات", wait=30.0, want="تصاویر")
+    rec("images-button", r, contains="تصاویر")
+    photos = await d.photos_since(before_photos, wait=25.0)
+    caption = (photos[0].message or "").strip() if photos else ""
+    rec("exercise-images", {"ok": len(photos) >= 1,
+                            "texts": [f"{len(photos)} photos; first caption={caption[:80]!r}"]})
 
     # Free text after a plan must be treated as a revision request.
     r = await d.send("فشار خون دارم، حرکات سنگین رو کم کن", wait=120.0, want="برنامهٔ تمرینی")

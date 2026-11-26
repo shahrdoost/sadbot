@@ -1,0 +1,1641 @@
+{
+ "source": "https://github.com/yuhonas/free-exercise-db (Unlicense / public domain)",
+ "base": "https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/",
+ "exercises": [
+  {
+   "id": "Barbell_Squat",
+   "fa": "اسکات با هالتر",
+   "en": "Barbell Squat",
+   "image": "Barbell_Squat/0.jpg",
+   "aliases": [
+    "اسکات با هالتر",
+    "اسکات",
+    "اسکات پشت",
+    "بک اسکات",
+    "barbell squat",
+    "back squat",
+    "barbell back squat"
+   ]
+  },
+  {
+   "id": "Bodyweight_Squat",
+   "fa": "اسکات بدون وزنه",
+   "en": "Bodyweight Squat",
+   "image": "Bodyweight_Squat/0.jpg",
+   "aliases": [
+    "اسکات بدون وزنه",
+    "اسکات وزن بدن",
+    "اسکات هوا",
+    "bodyweight squat",
+    "air squat"
+   ]
+  },
+  {
+   "id": "Front_Barbell_Squat",
+   "fa": "اسکات جلو",
+   "en": "Front Barbell Squat",
+   "image": "Front_Barbell_Squat/0.jpg",
+   "aliases": [
+    "اسکات جلو",
+    "فرانت اسکات",
+    "front squat",
+    "front barbell squat"
+   ]
+  },
+  {
+   "id": "Goblet_Squat",
+   "fa": "اسکات گابلت",
+   "en": "Goblet Squat",
+   "image": "Goblet_Squat/0.jpg",
+   "aliases": [
+    "اسکات گابلت",
+    "گابلت اسکات",
+    "اسکات گابلت دمبل",
+    "goblet squat"
+   ]
+  },
+  {
+   "id": "Hack_Squat",
+   "fa": "هاک اسکات",
+   "en": "Hack Squat",
+   "image": "Hack_Squat/0.jpg",
+   "aliases": [
+    "هاک اسکات",
+    "هاک اسکات دستگاه",
+    "hack squat"
+   ]
+  },
+  {
+   "id": "Smith_Machine_Squat",
+   "fa": "اسکات اسمیت",
+   "en": "Smith Machine Squat",
+   "image": "Smith_Machine_Squat/0.jpg",
+   "aliases": [
+    "اسکات اسمیت",
+    "اسکات دستگاه اسمیت",
+    "smith machine squat"
+   ]
+  },
+  {
+   "id": "Split_Squat_with_Dumbbells",
+   "fa": "اسکات بلغاری",
+   "en": "Split Squat with Dumbbells",
+   "image": "Split_Squat_with_Dumbbells/0.jpg",
+   "aliases": [
+    "اسکات بلغاری",
+    "بلغاری",
+    "اسپلیت اسکات",
+    "bulgarian split squat",
+    "split squat",
+    "split squat with dumbbells"
+   ]
+  },
+  {
+   "id": "Dumbbell_Lunges",
+   "fa": "لانژ دمبل",
+   "en": "Dumbbell Lunges",
+   "image": "Dumbbell_Lunges/0.jpg",
+   "aliases": [
+    "لانژ دمبل",
+    "لانج دمبل",
+    "لانژ",
+    "لانج",
+    "لانگز",
+    "لانگ",
+    "لانچ دمبل",
+    "dumbbell lunges",
+    "dumbbell lunge"
+   ]
+  },
+  {
+   "id": "Barbell_Walking_Lunge",
+   "fa": "لانژ راه‌رفتن با هالتر",
+   "en": "Barbell Walking Lunge",
+   "image": "Barbell_Walking_Lunge/0.jpg",
+   "aliases": [
+    "لانژ راه‌رفتن با هالتر",
+    "لانژ راه رفتن",
+    "لانگز واکینگ",
+    "واکینگ لانژ",
+    "لانژ واکینگ",
+    "باربل لانژ",
+    "walking lunge",
+    "barbell walking lunge"
+   ]
+  },
+  {
+   "id": "Bodyweight_Walking_Lunge",
+   "fa": "لانژ راه‌رفتن بدون وزنه",
+   "en": "Bodyweight Walking Lunge",
+   "image": "Bodyweight_Walking_Lunge/0.jpg",
+   "aliases": [
+    "لانژ راه‌رفتن بدون وزنه",
+    "لانژ راه رفتن بدون وزنه",
+    "لانژ بدون وزنه",
+    "لانچ بدون وزنه",
+    "لانگز بدون وزنه",
+    "bodyweight walking lunge"
+   ]
+  },
+  {
+   "id": "Dumbbell_Rear_Lunge",
+   "fa": "لانژ معکوس",
+   "en": "Dumbbell Rear Lunge",
+   "image": "Dumbbell_Rear_Lunge/0.jpg",
+   "aliases": [
+    "لانژ معکوس",
+    "لانگز معکوس",
+    "لانچ معکوس",
+    "reverse lunge",
+    "dumbbell rear lunge"
+   ]
+  },
+  {
+   "id": "Step-up_with_Knee_Raise",
+   "fa": "استپ آپ",
+   "en": "Step-up with Knee Raise",
+   "image": "Step-up_with_Knee_Raise/0.jpg",
+   "aliases": [
+    "استپ آپ",
+    "استپ-آپ",
+    "استپ آپ با زانو",
+    "step up",
+    "step-up",
+    "step up with knee raise",
+    "Step-up with Knee Raise"
+   ]
+  },
+  {
+   "id": "Barbell_Deadlift",
+   "fa": "ددلیفت",
+   "en": "Barbell Deadlift",
+   "image": "Barbell_Deadlift/0.jpg",
+   "aliases": [
+    "ددلیفت",
+    "ددلیفت با هالتر",
+    "deadlift",
+    "barbell deadlift"
+   ]
+  },
+  {
+   "id": "Romanian_Deadlift",
+   "fa": "ددلیفت رومانیایی",
+   "en": "Romanian Deadlift",
+   "image": "Romanian_Deadlift/0.jpg",
+   "aliases": [
+    "ددلیفت رومانیایی",
+    "رومانیایی",
+    "rdl",
+    "romanian deadlift",
+    "dumbbell romanian deadlift",
+    "dumbbell rdl"
+   ]
+  },
+  {
+   "id": "Stiff-Legged_Barbell_Deadlift",
+   "fa": "ددلیفت پا صاف",
+   "en": "Stiff-Legged Barbell Deadlift",
+   "image": "Stiff-Legged_Barbell_Deadlift/0.jpg",
+   "aliases": [
+    "ددلیفت پا صاف",
+    "پا صاف",
+    "stiff legged deadlift",
+    "stiff-legged deadlift",
+    "stiff leg deadlift",
+    "Stiff-Legged Barbell Deadlift"
+   ]
+  },
+  {
+   "id": "Sumo_Deadlift",
+   "fa": "ددلیفت سومو",
+   "en": "Sumo Deadlift",
+   "image": "Sumo_Deadlift/0.jpg",
+   "aliases": [
+    "ددلیفت سومو",
+    "سومو",
+    "sumo deadlift"
+   ]
+  },
+  {
+   "id": "Trap_Bar_Deadlift",
+   "fa": "ددلیفت تراپ",
+   "en": "Trap Bar Deadlift",
+   "image": "Trap_Bar_Deadlift/0.jpg",
+   "aliases": [
+    "ددلیفت تراپ",
+    "تراپ بار",
+    "trap bar deadlift"
+   ]
+  },
+  {
+   "id": "Barbell_Hip_Thrust",
+   "fa": "هیپ تراست",
+   "en": "Barbell Hip Thrust",
+   "image": "Barbell_Hip_Thrust/0.jpg",
+   "aliases": [
+    "هیپ تراست",
+    "هیپ thrust",
+    "hip thrust",
+    "barbell hip thrust",
+    "dumbbell hip thrust"
+   ]
+  },
+  {
+   "id": "Butt_Lift_Bridge",
+   "fa": "پل باسن",
+   "en": "Butt Lift (Bridge)",
+   "image": "Butt_Lift_Bridge/0.jpg",
+   "aliases": [
+    "پل باسن",
+    "پل گلوت",
+    "گلوت بریج",
+    "glute bridge",
+    "butt lift",
+    "bridge",
+    "Butt Lift (Bridge)"
+   ]
+  },
+  {
+   "id": "Single_Leg_Glute_Bridge",
+   "fa": "پل باسن تک‌پا",
+   "en": "Single Leg Glute Bridge",
+   "image": "Single_Leg_Glute_Bridge/0.jpg",
+   "aliases": [
+    "پل باسن تک‌پا",
+    "پل تک پا",
+    "single leg glute bridge"
+   ]
+  },
+  {
+   "id": "Good_Morning",
+   "fa": "گود مورنینگ",
+   "en": "Good Morning",
+   "image": "Good_Morning/0.jpg",
+   "aliases": [
+    "گود مورنینگ",
+    "good morning"
+   ]
+  },
+  {
+   "id": "One-Arm_Kettlebell_Swings",
+   "fa": "کتل‌بل سوئینگ",
+   "en": "One-Arm Kettlebell Swings",
+   "image": "One-Arm_Kettlebell_Swings/0.jpg",
+   "aliases": [
+    "کتل‌بل سوئینگ",
+    "کتل بل سوئینگ",
+    "کتلبل سوئینگ",
+    "سوئینگ",
+    "kettlebell swing",
+    "kettlebell swings",
+    "one-arm kettlebell swings"
+   ]
+  },
+  {
+   "id": "Rack_Pulls",
+   "fa": "رک پول",
+   "en": "Rack Pulls",
+   "image": "Rack_Pulls/0.jpg",
+   "aliases": [
+    "رک پول",
+    "rack pull",
+    "rack pulls"
+   ]
+  },
+  {
+   "id": "Hyperextensions_Back_Extensions",
+   "fa": "فیله کمر",
+   "en": "Hyperextensions (Back Extensions)",
+   "image": "Hyperextensions_Back_Extensions/0.jpg",
+   "aliases": [
+    "فیله کمر",
+    "هایپر اکستنشن",
+    "هایپراکستنشن",
+    "بک اکستنشن",
+    "back extension",
+    "hyperextension",
+    "hyperextensions",
+    "Hyperextensions (Back Extensions)"
+   ]
+  },
+  {
+   "id": "Pullups",
+   "fa": "بارفیکس",
+   "en": "Pullups",
+   "image": "Pullups/0.jpg",
+   "aliases": [
+    "بارفیکس",
+    "پول آپ",
+    "pull up",
+    "pull-up",
+    "pullups",
+    "pull ups"
+   ]
+  },
+  {
+   "id": "Chin-Up",
+   "fa": "بارفیکس دست نزدیک",
+   "en": "Chin-Up",
+   "image": "Chin-Up/0.jpg",
+   "aliases": [
+    "بارفیکس دست نزدیک",
+    "چین آپ",
+    "chin up",
+    "chin-up"
+   ]
+  },
+  {
+   "id": "Wide-Grip_Lat_Pulldown",
+   "fa": "لت پول‌داون",
+   "en": "Wide-Grip Lat Pulldown",
+   "image": "Wide-Grip_Lat_Pulldown/0.jpg",
+   "aliases": [
+    "لت پول‌داون",
+    "لت پول دان",
+    "لت پولداون",
+    "لت پولی",
+    "لت سیم‌کش",
+    "لت از جلو",
+    "زیربغل",
+    "زیر بغل",
+    "lat pulldown",
+    "lat pull down",
+    "wide grip lat pulldown",
+    "Wide-Grip Lat Pulldown"
+   ]
+  },
+  {
+   "id": "Seated_Cable_Rows",
+   "fa": "قایقی کابل نشسته",
+   "en": "Seated Cable Rows",
+   "image": "Seated_Cable_Rows/0.jpg",
+   "aliases": [
+    "قایقی کابل نشسته",
+    "قایقی کابل",
+    "قایقی نشسته",
+    "قایقی",
+    "پارویی با کش",
+    "قایقی با کش",
+    "seated cable row",
+    "cable row",
+    "seated row",
+    "seated cable rows"
+   ]
+  },
+  {
+   "id": "Bent_Over_Barbell_Row",
+   "fa": "قایقی هالتر",
+   "en": "Bent Over Barbell Row",
+   "image": "Bent_Over_Barbell_Row/0.jpg",
+   "aliases": [
+    "قایقی هالتر",
+    "زیربغل هالتر",
+    "پارویی هالتر",
+    "barbell row",
+    "bent over row",
+    "barbell bent over row",
+    "bent-over row",
+    "Bent Over Barbell Row"
+   ]
+  },
+  {
+   "id": "One-Arm_Dumbbell_Row",
+   "fa": "قایقی دمبل تک‌دست",
+   "en": "One-Arm Dumbbell Row",
+   "image": "One-Arm_Dumbbell_Row/0.jpg",
+   "aliases": [
+    "قایقی دمبل تک‌دست",
+    "قایقی دمبل",
+    "پارویی دمبل",
+    "دمبل تک دست",
+    "one arm dumbbell row",
+    "single arm dumbbell row",
+    "one-arm dumbbell row"
+   ]
+  },
+  {
+   "id": "T-Bar_Row_with_Handle",
+   "fa": "تی‌بار رو",
+   "en": "T-Bar Row with Handle",
+   "image": "T-Bar_Row_with_Handle/0.jpg",
+   "aliases": [
+    "تی‌بار رو",
+    "تی بار",
+    "تی-بار",
+    "t bar row",
+    "t-bar row",
+    "T-Bar Row with Handle"
+   ]
+  },
+  {
+   "id": "Straight-Arm_Pulldown",
+   "fa": "پول‌داون دست صاف",
+   "en": "Straight-Arm Pulldown",
+   "image": "Straight-Arm_Pulldown/0.jpg",
+   "aliases": [
+    "پول‌داون دست صاف",
+    "پول اور سیمکش",
+    "straight arm pulldown",
+    "straight-arm pulldown"
+   ]
+  },
+  {
+   "id": "Bent-Arm_Dumbbell_Pullover",
+   "fa": "پول اور دمبل",
+   "en": "Bent-Arm Dumbbell Pullover",
+   "image": "Bent-Arm_Dumbbell_Pullover/0.jpg",
+   "aliases": [
+    "پول اور دمبل",
+    "پول اور",
+    "پولاور",
+    "pullover",
+    "dumbbell pullover",
+    "bent-arm dumbbell pullover"
+   ]
+  },
+  {
+   "id": "Inverted_Row",
+   "fa": "قایقی افقی",
+   "en": "Inverted Row",
+   "image": "Inverted_Row/0.jpg",
+   "aliases": [
+    "قایقی افقی",
+    "بارفیکس افقی",
+    "inverted row"
+   ]
+  },
+  {
+   "id": "Face_Pull",
+   "fa": "فیس پول",
+   "en": "Face Pull",
+   "image": "Face_Pull/0.jpg",
+   "aliases": [
+    "فیس پول",
+    "face pull"
+   ]
+  },
+  {
+   "id": "Reverse_Flyes",
+   "fa": "نشر خم",
+   "en": "Reverse Flyes",
+   "image": "Reverse_Flyes/0.jpg",
+   "aliases": [
+    "نشر خم",
+    "فلای معکوس",
+    "نشر خم دمبل",
+    "rear delt fly",
+    "reverse fly",
+    "reverse flyes"
+   ]
+  },
+  {
+   "id": "Barbell_Shrug",
+   "fa": "شراگ هالتر",
+   "en": "Barbell Shrug",
+   "image": "Barbell_Shrug/0.jpg",
+   "aliases": [
+    "شراگ هالتر",
+    "شراگ",
+    "shrug",
+    "barbell shrug"
+   ]
+  },
+  {
+   "id": "Dumbbell_Shrug",
+   "fa": "شراگ دمبل",
+   "en": "Dumbbell Shrug",
+   "image": "Dumbbell_Shrug/0.jpg",
+   "aliases": [
+    "شراگ دمبل",
+    "dumbbell shrug",
+    "dumbbell shrugs"
+   ]
+  },
+  {
+   "id": "Barbell_Bench_Press_-_Medium_Grip",
+   "fa": "پرس سینه با هالتر",
+   "en": "Barbell Bench Press - Medium Grip",
+   "image": "Barbell_Bench_Press_-_Medium_Grip/0.jpg",
+   "aliases": [
+    "پرس سینه با هالتر",
+    "پرس سینه",
+    "پرس سینه هالتر",
+    "پرس سینه میله",
+    "bench press",
+    "barbell bench press",
+    "Barbell Bench Press - Medium Grip"
+   ]
+  },
+  {
+   "id": "Dumbbell_Bench_Press",
+   "fa": "پرس سینه دمبل",
+   "en": "Dumbbell Bench Press",
+   "image": "Dumbbell_Bench_Press/0.jpg",
+   "aliases": [
+    "پرس سینه دمبل",
+    "dumbbell bench press"
+   ]
+  },
+  {
+   "id": "Incline_Dumbbell_Press",
+   "fa": "پرس بالاسینه دمبل",
+   "en": "Incline Dumbbell Press",
+   "image": "Incline_Dumbbell_Press/0.jpg",
+   "aliases": [
+    "پرس بالاسینه دمبل",
+    "پرس بالاسینه",
+    "incline dumbbell press"
+   ]
+  },
+  {
+   "id": "Barbell_Incline_Bench_Press_-_Medium_Grip",
+   "fa": "پرس بالاسینه هالتر",
+   "en": "Barbell Incline Bench Press - Medium Grip",
+   "image": "Barbell_Incline_Bench_Press_-_Medium_Grip/0.jpg",
+   "aliases": [
+    "پرس بالاسینه هالتر",
+    "incline bench press",
+    "incline barbell bench press",
+    "Barbell Incline Bench Press - Medium Grip"
+   ]
+  },
+  {
+   "id": "Decline_Barbell_Bench_Press",
+   "fa": "پرس زیرسینه",
+   "en": "Decline Barbell Bench Press",
+   "image": "Decline_Barbell_Bench_Press/0.jpg",
+   "aliases": [
+    "پرس زیرسینه",
+    "پرس شیب منفی",
+    "decline bench press",
+    "decline barbell bench press"
+   ]
+  },
+  {
+   "id": "Pushups",
+   "fa": "شنا",
+   "en": "Pushups",
+   "image": "Pushups/0.jpg",
+   "aliases": [
+    "شنا",
+    "شنای",
+    "شنای روی زانو",
+    "شنای سبک",
+    "پوش آپ",
+    "push up",
+    "push-up",
+    "knee push up",
+    "knee push-up",
+    "pushups",
+    "push ups"
+   ]
+  },
+  {
+   "id": "Incline_Push-Up",
+   "fa": "شنا شیب‌دار",
+   "en": "Incline Push-Up",
+   "image": "Incline_Push-Up/0.jpg",
+   "aliases": [
+    "شنا شیب‌دار",
+    "شنا روی سطح شیبدار",
+    "incline push up",
+    "incline push-up"
+   ]
+  },
+  {
+   "id": "Dips_-_Chest_Version",
+   "fa": "پارالل سینه",
+   "en": "Dips - Chest Version",
+   "image": "Dips_-_Chest_Version/0.jpg",
+   "aliases": [
+    "پارالل سینه",
+    "دیپ سینه",
+    "chest dips",
+    "dips chest",
+    "Dips - Chest Version"
+   ]
+  },
+  {
+   "id": "Dumbbell_Flyes",
+   "fa": "فلای دمبل",
+   "en": "Dumbbell Flyes",
+   "image": "Dumbbell_Flyes/0.jpg",
+   "aliases": [
+    "فلای دمبل",
+    "فلای",
+    "سینه پروانه دمبل",
+    "dumbbell fly",
+    "dumbbell flyes"
+   ]
+  },
+  {
+   "id": "Flat_Bench_Cable_Flyes",
+   "fa": "فلای کابل",
+   "en": "Flat Bench Cable Flyes",
+   "image": "Flat_Bench_Cable_Flyes/0.jpg",
+   "aliases": [
+    "فلای کابل",
+    "کراس اور",
+    "cable fly",
+    "cable flyes",
+    "flat bench cable flyes"
+   ]
+  },
+  {
+   "id": "Butterfly",
+   "fa": "پک دک",
+   "en": "Butterfly",
+   "image": "Butterfly/0.jpg",
+   "aliases": [
+    "پک دک",
+    "پروانه سینه",
+    "pec deck",
+    "pec deck fly",
+    "butterfly"
+   ]
+  },
+  {
+   "id": "Cable_Chest_Press",
+   "fa": "پرس سینه کابل",
+   "en": "Cable Chest Press",
+   "image": "Cable_Chest_Press/0.jpg",
+   "aliases": [
+    "پرس سینه کابل",
+    "cable chest press"
+   ]
+  },
+  {
+   "id": "Machine_Bench_Press",
+   "fa": "پرس سینه دستگاه",
+   "en": "Machine Bench Press",
+   "image": "Machine_Bench_Press/0.jpg",
+   "aliases": [
+    "پرس سینه دستگاه",
+    "machine bench press"
+   ]
+  },
+  {
+   "id": "Dumbbell_Shoulder_Press",
+   "fa": "پرس سرشانه دمبل",
+   "en": "Dumbbell Shoulder Press",
+   "image": "Dumbbell_Shoulder_Press/0.jpg",
+   "aliases": [
+    "پرس سرشانه دمبل",
+    "پرس سرشانه",
+    "پرس شانه",
+    "پرس شانه دمبل",
+    "dumbbell shoulder press"
+   ]
+  },
+  {
+   "id": "Seated_Dumbbell_Press",
+   "fa": "پرس سرشانه نشسته",
+   "en": "Seated Dumbbell Press",
+   "image": "Seated_Dumbbell_Press/0.jpg",
+   "aliases": [
+    "پرس سرشانه نشسته",
+    "seated dumbbell press"
+   ]
+  },
+  {
+   "id": "Barbell_Shoulder_Press",
+   "fa": "پرس سرشانه هالتر",
+   "en": "Barbell Shoulder Press",
+   "image": "Barbell_Shoulder_Press/0.jpg",
+   "aliases": [
+    "پرس سرشانه هالتر",
+    "پرس شانه هالتر",
+    "barbell shoulder press"
+   ]
+  },
+  {
+   "id": "Standing_Military_Press",
+   "fa": "پرس نظامی",
+   "en": "Standing Military Press",
+   "image": "Standing_Military_Press/0.jpg",
+   "aliases": [
+    "پرس نظامی",
+    "پرس سرشانه ایستاده",
+    "overhead press",
+    "military press",
+    "standing military press"
+   ]
+  },
+  {
+   "id": "Arnold_Dumbbell_Press",
+   "fa": "پرس آرنولد",
+   "en": "Arnold Dumbbell Press",
+   "image": "Arnold_Dumbbell_Press/0.jpg",
+   "aliases": [
+    "پرس آرنولد",
+    "آرنولد پرس",
+    "arnold press",
+    "arnold dumbbell press"
+   ]
+  },
+  {
+   "id": "Side_Lateral_Raise",
+   "fa": "نشر جانب",
+   "en": "Side Lateral Raise",
+   "image": "Side_Lateral_Raise/0.jpg",
+   "aliases": [
+    "نشر جانب",
+    "نشر از پهلو",
+    "رایز جانبی",
+    "رایز جانبی دمبل",
+    "لترال رایز",
+    "lateral raise",
+    "side lateral raise",
+    "side raise"
+   ]
+  },
+  {
+   "id": "Front_Dumbbell_Raise",
+   "fa": "نشر جلو",
+   "en": "Front Dumbbell Raise",
+   "image": "Front_Dumbbell_Raise/0.jpg",
+   "aliases": [
+    "نشر جلو",
+    "فرانت رایز",
+    "front raise",
+    "front dumbbell raise"
+   ]
+  },
+  {
+   "id": "Cable_Rear_Delt_Fly",
+   "fa": "نشر خم کابل",
+   "en": "Cable Rear Delt Fly",
+   "image": "Cable_Rear_Delt_Fly/0.jpg",
+   "aliases": [
+    "نشر خم کابل",
+    "rear delt fly cable",
+    "cable rear delt fly"
+   ]
+  },
+  {
+   "id": "Front_Cable_Raise",
+   "fa": "نشر جلو کابل",
+   "en": "Front Cable Raise",
+   "image": "Front_Cable_Raise/0.jpg",
+   "aliases": [
+    "نشر جلو کابل",
+    "front cable raise"
+   ]
+  },
+  {
+   "id": "Upright_Barbell_Row",
+   "fa": "نشر از جلو هالتر",
+   "en": "Upright Barbell Row",
+   "image": "Upright_Barbell_Row/0.jpg",
+   "aliases": [
+    "نشر از جلو هالتر",
+    "آپرایت رو",
+    "upright row",
+    "upright barbell row"
+   ]
+  },
+  {
+   "id": "Barbell_Curl",
+   "fa": "جلو بازو هالتر",
+   "en": "Barbell Curl",
+   "image": "Barbell_Curl/0.jpg",
+   "aliases": [
+    "جلو بازو هالتر",
+    "جلوبازو هالتر",
+    "جلو بازو",
+    "جلوبازو",
+    "barbell curl",
+    "barbell bicep curl"
+   ]
+  },
+  {
+   "id": "Dumbbell_Bicep_Curl",
+   "fa": "جلو بازو دمبل",
+   "en": "Dumbbell Bicep Curl",
+   "image": "Dumbbell_Bicep_Curl/0.jpg",
+   "aliases": [
+    "جلو بازو دمبل",
+    "جلوبازو دمبل",
+    "dumbbell curl",
+    "dumbbell bicep curl"
+   ]
+  },
+  {
+   "id": "Hammer_Curls",
+   "fa": "جلو بازو چکشی",
+   "en": "Hammer Curls",
+   "image": "Hammer_Curls/0.jpg",
+   "aliases": [
+    "جلو بازو چکشی",
+    "جلوبازو چکشی",
+    "چکشی",
+    "hammer curl",
+    "hammer curls"
+   ]
+  },
+  {
+   "id": "Preacher_Curl",
+   "fa": "جلو بازو لاری",
+   "en": "Preacher Curl",
+   "image": "Preacher_Curl/0.jpg",
+   "aliases": [
+    "جلو بازو لاری",
+    "لاری",
+    "preacher curl"
+   ]
+  },
+  {
+   "id": "Concentration_Curls",
+   "fa": "جلو بازو تمرکز",
+   "en": "Concentration Curls",
+   "image": "Concentration_Curls/0.jpg",
+   "aliases": [
+    "جلو بازو تمرکز",
+    "concentration curl",
+    "Concentration Curls"
+   ]
+  },
+  {
+   "id": "Cable_Hammer_Curls_-_Rope_Attachment",
+   "fa": "جلو بازو چکشی کابل",
+   "en": "Cable Hammer Curls - Rope Attachment",
+   "image": "Cable_Hammer_Curls_-_Rope_Attachment/0.jpg",
+   "aliases": [
+    "جلو بازو چکشی کابل",
+    "cable hammer curl",
+    "cable hammer curls",
+    "Cable Hammer Curls - Rope Attachment"
+   ]
+  },
+  {
+   "id": "Reverse_Barbell_Curl",
+   "fa": "جلو بازو برگشته",
+   "en": "Reverse Barbell Curl",
+   "image": "Reverse_Barbell_Curl/0.jpg",
+   "aliases": [
+    "جلو بازو برگشته",
+    "reverse curl",
+    "reverse barbell curl"
+   ]
+  },
+  {
+   "id": "Triceps_Pushdown",
+   "fa": "پشت بازو سیم‌کش",
+   "en": "Triceps Pushdown",
+   "image": "Triceps_Pushdown/0.jpg",
+   "aliases": [
+    "پشت بازو سیم‌کش",
+    "پشت بازو",
+    "پوش داون",
+    "triceps pushdown",
+    "tricep pushdown",
+    "cable triceps pushdown",
+    "cable tricep pushdown"
+   ]
+  },
+  {
+   "id": "Triceps_Pushdown_-_Rope_Attachment",
+   "fa": "پشت بازو طناب",
+   "en": "Triceps Pushdown - Rope Attachment",
+   "image": "Triceps_Pushdown_-_Rope_Attachment/0.jpg",
+   "aliases": [
+    "پشت بازو طناب",
+    "پشت بازو با طناب",
+    "rope pushdown",
+    "triceps rope pushdown",
+    "triceps pushdown rope attachment",
+    "Triceps Pushdown - Rope Attachment"
+   ]
+  },
+  {
+   "id": "Close-Grip_Barbell_Bench_Press",
+   "fa": "پرس سینه دست نزدیک",
+   "en": "Close-Grip Barbell Bench Press",
+   "image": "Close-Grip_Barbell_Bench_Press/0.jpg",
+   "aliases": [
+    "پرس سینه دست نزدیک",
+    "پرس دست نزدیک",
+    "close grip bench press",
+    "Close-Grip Barbell Bench Press"
+   ]
+  },
+  {
+   "id": "EZ-Bar_Skullcrusher",
+   "fa": "اسکل کراشر",
+   "en": "EZ-Bar Skullcrusher",
+   "image": "EZ-Bar_Skullcrusher/0.jpg",
+   "aliases": [
+    "اسکل کراشر",
+    "اسکال کراشر",
+    "skull crusher",
+    "skullcrusher",
+    "ez-bar skullcrusher"
+   ]
+  },
+  {
+   "id": "Lying_Triceps_Press",
+   "fa": "پشت بازو خوابیده",
+   "en": "Lying Triceps Press",
+   "image": "Lying_Triceps_Press/0.jpg",
+   "aliases": [
+    "پشت بازو خوابیده",
+    "lying triceps press"
+   ]
+  },
+  {
+   "id": "Tricep_Dumbbell_Kickback",
+   "fa": "پشت بازو کیک‌بک",
+   "en": "Tricep Dumbbell Kickback",
+   "image": "Tricep_Dumbbell_Kickback/0.jpg",
+   "aliases": [
+    "پشت بازو کیک‌بک",
+    "کیک بک",
+    "کیکبک",
+    "dumbbell kickback",
+    "tricep kickback",
+    "tricep dumbbell kickback"
+   ]
+  },
+  {
+   "id": "Bench_Dips",
+   "fa": "دیپ روی نیمکت",
+   "en": "Bench Dips",
+   "image": "Bench_Dips/0.jpg",
+   "aliases": [
+    "دیپ روی نیمکت",
+    "دیپ نیمکت",
+    "پشت بازو نیمکت",
+    "bench dip",
+    "bench dips"
+   ]
+  },
+  {
+   "id": "Dips_-_Triceps_Version",
+   "fa": "پارالل",
+   "en": "Dips - Triceps Version",
+   "image": "Dips_-_Triceps_Version/0.jpg",
+   "aliases": [
+    "پارالل",
+    "دیپ",
+    "dips",
+    "triceps dips",
+    "Dips - Triceps Version"
+   ]
+  },
+  {
+   "id": "Leg_Press",
+   "fa": "پرس پا",
+   "en": "Leg Press",
+   "image": "Leg_Press/0.jpg",
+   "aliases": [
+    "پرس پا",
+    "لگ پرس",
+    "leg press"
+   ]
+  },
+  {
+   "id": "Leg_Extensions",
+   "fa": "جلو پا دستگاه",
+   "en": "Leg Extensions",
+   "image": "Leg_Extensions/0.jpg",
+   "aliases": [
+    "جلو پا دستگاه",
+    "جلو پا",
+    "لگ اکستنشن",
+    "leg extension",
+    "leg extensions"
+   ]
+  },
+  {
+   "id": "Lying_Leg_Curls",
+   "fa": "پشت پا خوابیده",
+   "en": "Lying Leg Curls",
+   "image": "Lying_Leg_Curls/0.jpg",
+   "aliases": [
+    "پشت پا خوابیده",
+    "پشت پا",
+    "لگ کرل",
+    "leg curl",
+    "lying leg curl",
+    "lying leg curls"
+   ]
+  },
+  {
+   "id": "Seated_Leg_Curl",
+   "fa": "پشت پا نشسته",
+   "en": "Seated Leg Curl",
+   "image": "Seated_Leg_Curl/0.jpg",
+   "aliases": [
+    "پشت پا نشسته",
+    "seated leg curl"
+   ]
+  },
+  {
+   "id": "Standing_Leg_Curl",
+   "fa": "پشت پا ایستاده",
+   "en": "Standing Leg Curl",
+   "image": "Standing_Leg_Curl/0.jpg",
+   "aliases": [
+    "پشت پا ایستاده",
+    "standing leg curl"
+   ]
+  },
+  {
+   "id": "Standing_Calf_Raises",
+   "fa": "ساق ایستاده",
+   "en": "Standing Calf Raises",
+   "image": "Standing_Calf_Raises/0.jpg",
+   "aliases": [
+    "ساق ایستاده",
+    "ساق پا ایستاده",
+    "ساق",
+    "calf raise",
+    "standing calf raise",
+    "standing calf raises"
+   ]
+  },
+  {
+   "id": "Seated_Calf_Raise",
+   "fa": "ساق نشسته",
+   "en": "Seated Calf Raise",
+   "image": "Seated_Calf_Raise/0.jpg",
+   "aliases": [
+    "ساق نشسته",
+    "ساق پا نشسته",
+    "seated calf raise"
+   ]
+  },
+  {
+   "id": "Calf_Press_On_The_Leg_Press_Machine",
+   "fa": "ساق پرس پا",
+   "en": "Calf Press On The Leg Press Machine",
+   "image": "Calf_Press_On_The_Leg_Press_Machine/0.jpg",
+   "aliases": [
+    "ساق پرس پا",
+    "calf press",
+    "leg press calf raise",
+    "Calf Press On The Leg Press Machine"
+   ]
+  },
+  {
+   "id": "Plank",
+   "fa": "پلانک",
+   "en": "Plank",
+   "image": "Plank/0.jpg",
+   "aliases": [
+    "پلانک",
+    "پلنک",
+    "plank"
+   ]
+  },
+  {
+   "id": "Side_Bridge",
+   "fa": "پلانک جانبی",
+   "en": "Side Bridge",
+   "image": "Side_Bridge/0.jpg",
+   "aliases": [
+    "پلانک جانبی",
+    "پلانک پهلو",
+    "side plank",
+    "side bridge"
+   ]
+  },
+  {
+   "id": "Crunches",
+   "fa": "کرانچ",
+   "en": "Crunches",
+   "image": "Crunches/0.jpg",
+   "aliases": [
+    "کرانچ",
+    "کرانچ شکم",
+    "crunch",
+    "crunches"
+   ]
+  },
+  {
+   "id": "Oblique_Crunches",
+   "fa": "کرانچ پهلو",
+   "en": "Oblique Crunches",
+   "image": "Oblique_Crunches/0.jpg",
+   "aliases": [
+    "کرانچ پهلو",
+    "کرانچ مورب",
+    "bicycle crunch",
+    "bicycle crunches",
+    "oblique crunch",
+    "oblique crunches"
+   ]
+  },
+  {
+   "id": "Hanging_Leg_Raise",
+   "fa": "بالا آوردن پا آویزان",
+   "en": "Hanging Leg Raise",
+   "image": "Hanging_Leg_Raise/0.jpg",
+   "aliases": [
+    "بالا آوردن پا آویزان",
+    "پا آویزان",
+    "hanging leg raise",
+    "hanging leg raises"
+   ]
+  },
+  {
+   "id": "Flat_Bench_Lying_Leg_Raise",
+   "fa": "بالا آوردن پا",
+   "en": "Flat Bench Lying Leg Raise",
+   "image": "Flat_Bench_Lying_Leg_Raise/0.jpg",
+   "aliases": [
+    "بالا آوردن پا",
+    "لگ ریز",
+    "leg raise",
+    "leg raises",
+    "lying leg raise",
+    "Flat Bench Lying Leg Raise"
+   ]
+  },
+  {
+   "id": "Reverse_Crunch",
+   "fa": "کرانچ معکوس",
+   "en": "Reverse Crunch",
+   "image": "Reverse_Crunch/0.jpg",
+   "aliases": [
+    "کرانچ معکوس",
+    "reverse crunch"
+   ]
+  },
+  {
+   "id": "Cable_Crunch",
+   "fa": "کرانچ کابل",
+   "en": "Cable Crunch",
+   "image": "Cable_Crunch/0.jpg",
+   "aliases": [
+    "کرانچ کابل",
+    "cable crunch"
+   ]
+  },
+  {
+   "id": "Russian_Twist",
+   "fa": "چرخش روسی",
+   "en": "Russian Twist",
+   "image": "Russian_Twist/0.jpg",
+   "aliases": [
+    "چرخش روسی",
+    "روسی تویست",
+    "russian twist"
+   ]
+  },
+  {
+   "id": "Mountain_Climbers",
+   "fa": "کوهنوردی",
+   "en": "Mountain Climbers",
+   "image": "Mountain_Climbers/0.jpg",
+   "aliases": [
+    "کوهنوردی",
+    "مانتین کلایمر",
+    "mountain climber",
+    "mountain climbers"
+   ]
+  },
+  {
+   "id": "Dead_Bug",
+   "fa": "دد باگ",
+   "en": "Dead Bug",
+   "image": "Dead_Bug/0.jpg",
+   "aliases": [
+    "دد باگ",
+    "مرده سوسک",
+    "dead bug"
+   ]
+  },
+  {
+   "id": "Pallof_Press",
+   "fa": "پالوف پرس",
+   "en": "Pallof Press",
+   "image": "Pallof_Press/0.jpg",
+   "aliases": [
+    "پالوف پرس",
+    "پالوف",
+    "pallof press"
+   ]
+  },
+  {
+   "id": "Standing_Cable_Wood_Chop",
+   "fa": "وود چاپ",
+   "en": "Standing Cable Wood Chop",
+   "image": "Standing_Cable_Wood_Chop/0.jpg",
+   "aliases": [
+    "وود چاپ",
+    "چرخش کابل",
+    "wood chop",
+    "cable wood chop",
+    "standing cable wood chop"
+   ]
+  },
+  {
+   "id": "Rope_Jumping",
+   "fa": "طناب زدن",
+   "en": "Rope Jumping",
+   "image": "Rope_Jumping/0.jpg",
+   "aliases": [
+    "طناب زدن",
+    "طناب",
+    "jump rope",
+    "rope jumping"
+   ]
+  },
+  {
+   "id": "Box_Jump_Multiple_Response",
+   "fa": "باکس جامپ",
+   "en": "Box Jump (Multiple Response)",
+   "image": "Box_Jump_Multiple_Response/0.jpg",
+   "aliases": [
+    "باکس جامپ",
+    "پرش روی جعبه",
+    "box jump",
+    "Box Jump (Multiple Response)"
+   ]
+  },
+  {
+   "id": "Sled_Push",
+   "fa": "هل دادن سورتمه",
+   "en": "Sled Push",
+   "image": "Sled_Push/0.jpg",
+   "aliases": [
+    "هل دادن سورتمه",
+    "سورتمه",
+    "sled push"
+   ]
+  },
+  {
+   "id": "Farmers_Walk",
+   "fa": "راه رفتن کشاورز",
+   "en": "Farmer's Walk",
+   "image": "Farmers_Walk/0.jpg",
+   "aliases": [
+    "راه رفتن کشاورز",
+    "فارمرز واک",
+    "farmer walk",
+    "farmers walk",
+    "farmer's walk"
+   ]
+  },
+  {
+   "id": "Rowing_Stationary",
+   "fa": "دستگاه قایقرانی",
+   "en": "Rowing, Stationary",
+   "image": "Rowing_Stationary/0.jpg",
+   "aliases": [
+    "دستگاه قایقرانی",
+    "قایقرانی",
+    "روئینگ",
+    "rowing machine",
+    "stationary rowing",
+    "rowing, stationary"
+   ]
+  },
+  {
+   "id": "Walking_Treadmill",
+   "fa": "تردمیل",
+   "en": "Walking, Treadmill",
+   "image": "Walking_Treadmill/0.jpg",
+   "aliases": [
+    "تردمیل",
+    "راه رفتن روی تردمیل",
+    "treadmill",
+    "walking treadmill",
+    "Walking, Treadmill"
+   ]
+  },
+  {
+   "id": "Recumbent_Bike",
+   "fa": "دوچرخه ثابت",
+   "en": "Recumbent Bike",
+   "image": "Recumbent_Bike/0.jpg",
+   "aliases": [
+    "دوچرخه ثابت",
+    "دوچرخه",
+    "stationary bike",
+    "recumbent bike"
+   ]
+  },
+  {
+   "id": "Elliptical_Trainer",
+   "fa": "الپتیکال",
+   "en": "Elliptical Trainer",
+   "image": "Elliptical_Trainer/0.jpg",
+   "aliases": [
+    "الپتیکال",
+    "elliptical",
+    "Elliptical Trainer"
+   ]
+  },
+  {
+   "id": "Air_Bike",
+   "fa": "ایر بایک",
+   "en": "Air Bike",
+   "image": "Air_Bike/0.jpg",
+   "aliases": [
+    "ایر بایک",
+    "assault bike",
+    "air bike"
+   ]
+  },
+  {
+   "id": "All_Fours_Quad_Stretch",
+   "fa": "کشش چهارسر",
+   "en": "All Fours Quad Stretch",
+   "image": "All_Fours_Quad_Stretch/0.jpg",
+   "aliases": [
+    "کشش چهارسر",
+    "کشش ران جلو",
+    "quad stretch",
+    "all fours quad stretch"
+   ]
+  },
+  {
+   "id": "Standing_Hamstring_and_Calf_Stretch",
+   "fa": "کشش همسترینگ",
+   "en": "Standing Hamstring and Calf Stretch",
+   "image": "Standing_Hamstring_and_Calf_Stretch/0.jpg",
+   "aliases": [
+    "کشش همسترینگ",
+    "کشش پشت پا",
+    "hamstring stretch",
+    "Standing Hamstring and Calf Stretch"
+   ]
+  },
+  {
+   "id": "Calf_Stretch_Hands_Against_Wall",
+   "fa": "کشش ساق",
+   "en": "Calf Stretch Hands Against Wall",
+   "image": "Calf_Stretch_Hands_Against_Wall/0.jpg",
+   "aliases": [
+    "کشش ساق",
+    "کشش ساق پا",
+    "calf stretch",
+    "Calf Stretch Hands Against Wall"
+   ]
+  },
+  {
+   "id": "Chest_And_Front_Of_Shoulder_Stretch",
+   "fa": "کشش سینه",
+   "en": "Chest And Front Of Shoulder Stretch",
+   "image": "Chest_And_Front_Of_Shoulder_Stretch/0.jpg",
+   "aliases": [
+    "کشش سینه",
+    "کشش قفسه سینه",
+    "کشش آرام سینه",
+    "chest stretch",
+    "Chest And Front Of Shoulder Stretch"
+   ]
+  },
+  {
+   "id": "Cat_Stretch",
+   "fa": "کشش گربه",
+   "en": "Cat Stretch",
+   "image": "Cat_Stretch/0.jpg",
+   "aliases": [
+    "کشش گربه",
+    "گربه",
+    "cat stretch"
+   ]
+  },
+  {
+   "id": "Kneeling_Hip_Flexor",
+   "fa": "کشش فلکسور ران",
+   "en": "Kneeling Hip Flexor",
+   "image": "Kneeling_Hip_Flexor/0.jpg",
+   "aliases": [
+    "کشش فلکسور ران",
+    "کشش هیپ",
+    "hip flexor stretch",
+    "Kneeling Hip Flexor"
+   ]
+  },
+  {
+   "id": "Triceps_Stretch",
+   "fa": "کشش سه‌سر",
+   "en": "Triceps Stretch",
+   "image": "Triceps_Stretch/0.jpg",
+   "aliases": [
+    "کشش سه‌سر",
+    "کشش پشت بازو",
+    "triceps stretch"
+   ]
+  },
+  {
+   "id": "Middle_Back_Stretch",
+   "fa": "کشش پشت",
+   "en": "Middle Back Stretch",
+   "image": "Middle_Back_Stretch/0.jpg",
+   "aliases": [
+    "کشش پشت",
+    "کشش عضلات پشت",
+    "middle back stretch"
+   ]
+  },
+  {
+   "id": "IT_Band_and_Glute_Stretch",
+   "fa": "کشش باسن",
+   "en": "IT Band and Glute Stretch",
+   "image": "IT_Band_and_Glute_Stretch/0.jpg",
+   "aliases": [
+    "کشش باسن",
+    "کشش گلوت",
+    "کشش باسن دراز کش",
+    "IT band and glute stretch"
+   ]
+  },
+  {
+   "id": "Side_Neck_Stretch",
+   "fa": "کشش گردن",
+   "en": "Side Neck Stretch",
+   "image": "Side_Neck_Stretch/0.jpg",
+   "aliases": [
+    "کشش گردن",
+    "کشش گردن و ذوزنقه",
+    "side neck stretch"
+   ]
+  },
+  {
+   "id": "Standing_Biceps_Stretch",
+   "fa": "کشش دوسر",
+   "en": "Standing Biceps Stretch",
+   "image": "Standing_Biceps_Stretch/0.jpg",
+   "aliases": [
+    "کشش دوسر",
+    "کشش جلو بازو",
+    "standing biceps stretch"
+   ]
+  },
+  {
+   "id": "Groin_and_Back_Stretch",
+   "fa": "کشش داخل ران",
+   "en": "Groin and Back Stretch",
+   "image": "Groin_and_Back_Stretch/0.jpg",
+   "aliases": [
+    "کشش داخل ران",
+    "کشش کشاله ران",
+    "groin and back stretch"
+   ]
+  },
+  {
+   "id": "Worlds_Greatest_Stretch",
+   "fa": "کشش کل بدن",
+   "en": "World's Greatest Stretch",
+   "image": "Worlds_Greatest_Stretch/0.jpg",
+   "aliases": [
+    "کشش کل بدن",
+    "کشش کامل بدن",
+    "world's greatest stretch"
+   ]
+  },
+  {
+   "id": "Standing_Lateral_Stretch",
+   "fa": "کشش پهلو",
+   "en": "Standing Lateral Stretch",
+   "image": "Standing_Lateral_Stretch/0.jpg",
+   "aliases": [
+    "کشش پهلو",
+    "کشش تنه",
+    "standing lateral stretch"
+   ]
+  },
+  {
+   "id": "Shoulder_Stretch",
+   "fa": "کشش شانه",
+   "en": "Shoulder Stretch",
+   "image": "Shoulder_Stretch/0.jpg",
+   "aliases": [
+    "کشش شانه",
+    "shoulder stretch"
+   ]
+  },
+  {
+   "id": "Overhead_Stretch",
+   "fa": "کشش لت",
+   "en": "Overhead Stretch",
+   "image": "Overhead_Stretch/0.jpg",
+   "aliases": [
+    "کشش لت",
+    "کشش بالای سر",
+    "overhead stretch"
+   ]
+  },
+  {
+   "id": "Arm_Circles",
+   "fa": "چرخش بازو",
+   "en": "Arm Circles",
+   "image": "Arm_Circles/0.jpg",
+   "aliases": [
+    "چرخش بازو",
+    "چرخش بازو و شانه",
+    "چرخش بازو به جلو و عقب",
+    "چرخش آرام بازو",
+    "arm circles"
+   ]
+  },
+  {
+   "id": "Shoulder_Circles",
+   "fa": "چرخش شانه",
+   "en": "Shoulder Circles",
+   "image": "Shoulder_Circles/0.jpg",
+   "aliases": [
+    "چرخش شانه",
+    "چرخش شانه و بازو",
+    "shoulder circles"
+   ]
+  },
+  {
+   "id": "Knee_Circles",
+   "fa": "چرخش زانو",
+   "en": "Knee Circles",
+   "image": "Knee_Circles/0.jpg",
+   "aliases": [
+    "چرخش زانو",
+    "knee circles"
+   ]
+  },
+  {
+   "id": "Ankle_Circles",
+   "fa": "چرخش مچ پا",
+   "en": "Ankle Circles",
+   "image": "Ankle_Circles/0.jpg",
+   "aliases": [
+    "چرخش مچ پا",
+    "ankle circles"
+   ]
+  },
+  {
+   "id": "Wrist_Circles",
+   "fa": "چرخش مچ دست",
+   "en": "Wrist Circles",
+   "image": "Wrist_Circles/0.jpg",
+   "aliases": [
+    "چرخش مچ دست",
+    "wrist circles"
+   ]
+  },
+  {
+   "id": "Standing_Hip_Circles",
+   "fa": "چرخش لگن",
+   "en": "Standing Hip Circles",
+   "image": "Standing_Hip_Circles/0.jpg",
+   "aliases": [
+    "چرخش لگن",
+    "چرخش لگن و مچ پا",
+    "standing hip circles"
+   ]
+  },
+  {
+   "id": "Cable_Hip_Adduction",
+   "fa": "اداکتور",
+   "en": "Cable Hip Adduction",
+   "image": "Cable_Hip_Adduction/0.jpg",
+   "aliases": [
+    "اداکتور",
+    "اداکتور ماشین",
+    "داخل ران",
+    "hip adduction",
+    "cable hip adduction"
+   ]
+  },
+  {
+   "id": "Standing_Rope_Crunch",
+   "fa": "شکم سیم‌کش ایستاده",
+   "en": "Standing Rope Crunch",
+   "image": "Standing_Rope_Crunch/0.jpg",
+   "aliases": [
+    "شکم سیم‌کش ایستاده",
+    "شکم سیم‌کش",
+    "کرانچ ایستاده",
+    "standing rope crunch"
+   ]
+  },
+  {
+   "id": "Trail_Running_Walking",
+   "fa": "پیاده‌روی",
+   "en": "Trail Running/Walking",
+   "image": "Trail_Running_Walking/0.jpg",
+   "aliases": [
+    "پیاده‌روی",
+    "پیاده روی",
+    "trail running",
+    "walking outside",
+    "Trail Running/Walking"
+   ]
+  },
+  {
+   "id": "Running_Treadmill",
+   "fa": "دویدن روی تردمیل",
+   "en": "Running, Treadmill",
+   "image": "Running_Treadmill/0.jpg",
+   "aliases": [
+    "دویدن روی تردمیل",
+    "دویدن",
+    "running",
+    "treadmill running",
+    "Running, Treadmill"
+   ]
+  }
+ ]
+}

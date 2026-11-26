@@ -259,6 +259,16 @@ func (c *Client) SendPhoto(ctx context.Context, p SendPhotoPayload) (*Message, e
 	return &msg, nil
 }
 
+// SendMediaGroup sends 2–10 photos as one album. Telegram returns one message
+// per item in the same order.
+func (c *Client) SendMediaGroup(ctx context.Context, p SendMediaGroupPayload) ([]Message, error) {
+	var msgs []Message
+	if err := c.do(ctx, "sendMediaGroup", p, &msgs); err != nil {
+		return nil, err
+	}
+	return msgs, nil
+}
+
 // SendPhotoUpload uploads a local image (multipart) with a caption — used by
 // the content template to post rendered PNG cards to a channel.
 func (c *Client) SendPhotoUpload(ctx context.Context, chatID any, filename string, image []byte, caption string) (*Message, error) {

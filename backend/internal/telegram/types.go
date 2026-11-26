@@ -185,6 +185,18 @@ type SendPhotoPayload struct {
 	ReplyMarkup json.RawMessage `json:"reply_markup,omitempty"`
 }
 
+// InputMediaPhoto is one item of a sendMediaGroup album.
+type InputMediaPhoto struct {
+	Type    string `json:"type"` // "photo"
+	Media   string `json:"media"`
+	Caption string `json:"caption,omitempty"`
+}
+
+type SendMediaGroupPayload struct {
+	ChatID int64             `json:"chat_id"`
+	Media  []InputMediaPhoto `json:"media"`
+}
+
 // DeleteMessagePayload removes a message (bots may delete their own).
 type DeleteMessagePayload struct {
 	ChatID    int64 `json:"chat_id"`

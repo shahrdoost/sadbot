@@ -159,6 +159,23 @@ func (s *TelegramSender) SendPhoto(ctx context.Context, chatID int64, fileID, ca
 	})
 }
 
+// SendPhotoAlbum sends up to 10 photos as one media group.
+func (s *TelegramSender) SendPhotoAlbum(ctx context.Context, chatID int64, items []engine.PhotoItem) ([]*telegram.Message, error) {
+	media := make([]telegram.InputMediaPhoto, 0, len(items))
+	for _, it := range items {
+		media = append(media, telegram.InputMediaPhoto{Type: "photo", Media: it.URL, Caption: it.Caption})
+	}
+	msgs, err := s.client.SendMediaGroup(ctx, telegram.SendMediaGroupPayload{ChatID: chatID, Media: media})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*telegram.Message, 0, len(msgs))
+	for i := range msgs {
+		out = append(out, &msgs[i])
+	}
+	return out, nil
+}
+
 func (s *TelegramSender) Edit(ctx context.Context, chatID, msgID int64, text string, kbd json.RawMessage) error {
 	_, err := s.client.EditMessageText(ctx, telegram.EditMessageTextPayload{
 		ChatID: chatID, MessageID: msgID, Text: text, ReplyMarkup: kbd,

@@ -77,6 +77,7 @@ const (
 	labelProgramsDone = "✅ تمام شد، ادامه بده"
 	labelProgramsSkip = "⏭ رد کن (برنامه‌ای ندارم)"
 	labelHistory      = "📄 تاریخچه تمرین"
+	labelImages       = "🖼 عکس حرکات"
 	labelApplyHistory = "✅ اعمال روی برنامه"
 )
 
@@ -149,7 +150,8 @@ var editRows = [][]string{
 
 var mainPlanRows = [][]string{
 	{labelMyPlan, labelEditPlan},
-	{labelNewPlan, labelHelp},
+	{labelNewPlan, labelImages},
+	{labelHelp},
 }
 
 var mainReadyRows = [][]string{
@@ -229,6 +231,8 @@ func (t *Template) DefaultTexts() []byte {
 		"coach.history.plans": "🏋️ برنامه‌های ساخته‌شده:",
 		"coach.history.plan_new": "برنامهٔ جدید",
 		"coach.history.plan_rev": "اصلاح",
+		"coach.images.title": "🖼 تصاویر {n} حرکت این برنامه:",
+		"coach.images.empty": "برای حرکات این برنامه عکسی پیدا نشد.\n\nاگر نام انگلیسی حرکت را می‌دانی، همان را در گوگل یا یوتیوب جستجو کن.",
 		"coach.quota.plan": "🎁 سهمیهٔ ۲ برنامهٔ رایگانت تمام شده.\n\nبرای ساخت برنامهٔ جدید {price} تومان پرداخت کن. بعد از پرداخت، «📝 ساخت برنامه» رو بزن.",
 		"coach.quota.revisions": "✏️ ۱۰ اصلاح این برنامه تموم شده.\n\nبرای ۱۰ اصلاح جدید {price} تومان پرداخت کن. بعد از پرداخت، «✏️ اصلاح برنامه» رو بزن.",
 		"coach.pay.plan_title": "💳 خرید برنامهٔ جدید",
@@ -301,6 +305,8 @@ var (
 	defaultHistoryPlans   = textDefaults["coach.history.plans"]
 	defaultPlanNewKind    = textDefaults["coach.history.plan_new"]
 	defaultPlanRevKind    = textDefaults["coach.history.plan_rev"]
+	defaultImagesTitle    = textDefaults["coach.images.title"]
+	defaultImagesEmpty    = textDefaults["coach.images.empty"]
 	defaultQuotaPlan      = textDefaults["coach.quota.plan"]
 	defaultQuotaRevs      = textDefaults["coach.quota.revisions"]
 	defaultPayPlanTitle   = textDefaults["coach.pay.plan_title"]
@@ -1700,6 +1706,8 @@ func (t *Template) handleMain(bc *engine.BotContext, text string) {
 		t.resumeOnboarding(bc)
 	case labelHelp:
 		bc.Reply(ttext(bc, "coach.help", defaultHelp))
+	case labelImages:
+		t.showExerciseImages(bc)
 	default:
 		// Free text after a plan is treated as a revision request, which is
 		// exactly how users ask for «فشار خون دارم» adjustments.
@@ -1753,6 +1761,35 @@ func (t *Template) showHistory(bc *engine.BotContext) {
 	}
 	for _, chunk := range splitMessage(strings.TrimSpace(b.String()), 3800) {
 		bc.Reply(chunk)
+	}
+	bc.ReplyKBD(ttext(bc, "coach.main", defaultMain), mainRows(bc))
+}
+
+// showExerciseImages sends the movements of the current plan as photo albums,
+// using the curated free-exercise-db mapping (local match, no extra LLM cost).
+func (t *Template) showExerciseImages(bc *engine.BotContext) {
+	plan, _ := stateData(bc)["plan"].(string)
+	if strings.TrimSpace(plan) == "" {
+		bc.ReplyKBD(ttext(bc, "coach.no.plan", defaultNoPlan), mainRows(bc))
+		return
+	}
+	refs := exerciseImagesForPlan(plan)
+	if len(refs) == 0 {
+		bc.ReplyKBD(ttext(bc, "coach.images.empty", defaultImagesEmpty), mainRows(bc))
+		return
+	}
+	bc.Reply(fill(ttext(bc, "coach.images.title", defaultImagesTitle),
+		"n", faDigitsStr(strconv.Itoa(len(refs)))))
+	for start := 0; start < len(refs); start += 10 {
+		end := start + 10
+		if end > len(refs) {
+			end = len(refs)
+		}
+		items := make([]engine.PhotoItem, 0, end-start)
+		for _, r := range refs[start:end] {
+			items = append(items, engine.PhotoItem{URL: r.URL, Caption: r.FA + " (" + r.EN + ")"})
+		}
+		bc.SendPhotoAlbum(items)
 	}
 	bc.ReplyKBD(ttext(bc, "coach.main", defaultMain), mainRows(bc))
 }
