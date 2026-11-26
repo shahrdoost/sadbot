@@ -37,8 +37,9 @@ type ImageURL struct {
 	URL string `json:"url"`
 }
 
-// FileData carries an inline document (OpenRouter file format). Claude reads
-// PDFs natively, so no separate file-parser plugin is needed.
+// FileData carries an inline document (OpenRouter file format). Vision models
+// on the gateway read PDFs natively, so no separate file-parser plugin is
+// needed.
 type FileData struct {
 	Filename string `json:"filename"`
 	FileData string `json:"file_data"` // data:<mime>;base64,...
@@ -67,6 +68,17 @@ type Client struct {
 	model       string
 	temperature float64
 	http        *http.Client
+	// sleep is overridable in tests to avoid real backoff delays.
+	sleep func(time.Duration)
+}
+
+// sleepFor waits between retry attempts.
+func (c *Client) sleepFor(d time.Duration) {
+	if c.sleep != nil {
+		c.sleep(d)
+		return
+	}
+	time.Sleep(d)
 }
 
 // NewFromEnv builds a client from LLM_* env vars (all optional).
@@ -140,23 +152,42 @@ func (c *Client) Chat(ctx context.Context, system string, history []Message) (st
 	if err != nil {
 		return "", err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/chat/completions", bytes.NewReader(body))
-	if err != nil {
-		return "", err
+	// Gateways occasionally return a transient 5xx (observed from the coach
+	// provider). Retry those twice before surfacing the error.
+	var raw []byte
+	status := 0
+	for attempt := 1; attempt <= 3; attempt++ {
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/chat/completions", bytes.NewReader(body))
+		if err != nil {
+			return "", err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+c.apiKey)
+		resp, err := c.http.Do(req)
+		if err != nil {
+			return "", err
+		}
+		raw, err = io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		resp.Body.Close()
+		if err != nil {
+			return "", err
+		}
+		status = resp.StatusCode
+		if status != http.StatusInternalServerError && status != http.StatusBadGateway &&
+			status != http.StatusServiceUnavailable && status != http.StatusGatewayTimeout {
+			break
+		}
+		if attempt < 3 {
+			select {
+			case <-ctx.Done():
+				return "", ctx.Err()
+			default:
+			}
+			c.sleepFor(time.Duration(attempt) * time.Second)
+		}
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+c.apiKey)
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		return "", err
-	}
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("llm http %d", resp.StatusCode)
+	if status != http.StatusOK {
+		return "", fmt.Errorf("llm http %d", status)
 	}
 	var out chatResponse
 	if err := json.Unmarshal(raw, &out); err != nil {

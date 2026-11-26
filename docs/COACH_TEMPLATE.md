@@ -191,10 +191,16 @@
 
 - کلاینت: `backend/internal/llm` (OpenAI-compatible).
 - env مشترک: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_TEMPERATURE`.
-- **مدل اختصاصی مربی**: `COACH_LLM_MODEL` (مثلاً `anthropic/claude-sonnet-4.5`).
+- **مدل اختصاصی مربی**: `COACH_LLM_MODEL` (مدل فعلی `deepseek/deepseek-v4.1-flash-1017`).
   اگر خالی باشد از `LLM_MODEL` استفاده می‌شود. دلیل جدا بودن: پاک‌سازی محتوای
   کانال‌ها روی مدل ارزان می‌ماند، ولی برنامهٔ مربی روی مدل حرفه‌ای‌تر و
   **بینایی‌دار** (خواندن عکس/PDF) اجرا می‌شود.
+- `deepseek-v4.1-flash-1017` مدل **reasoning** است: اگر `max_tokens` خیلی کم
+  فرستاده شود، ممکن است تمام بودجه صرف استدلال شود و `content` خالی با
+  `finish_reason=length` برگردد. مربی هیچ `max_tokens` نمی‌فرستد، پس محدودیتی
+  ندارد.
+- درخواست‌های 5xx موقت درگاه تا ۳ بار (با فاصلهٔ ۱ و ۲ ثانیه) خودکار تکرار
+  می‌شوند تا یک خطای گذرا برنامهٔ کاربر را خراب نکند.
 - `NewWithModel` برای مربی تایم‌اوت ۱۲۰ ثانیه می‌گذارد (خواندن PDF اسکن‌شده
   ممکن است بیش از ۴۵ ثانیه طول بکشد).
 - اگر `LLM_API_KEY` خالی باشد `client.Enabled()` false است و بات پیام
@@ -311,11 +317,11 @@ docker logs --since 10m sadbot-backend 2>&1 | grep '\[coach\]'
 ```bash
 set -a && . ./.env && set +a
 curl -sS "$LLM_BASE_URL/models" -H "Authorization: Bearer $LLM_API_KEY" \
-  | python3 -c 'import sys,json; [print(m["id"]) for m in json.load(sys.stdin)["data"] if "claude" in m["id"]]'
+  | python3 -c 'import sys,json; [print(m["id"]) for m in json.load(sys.stdin)["data"] if "deepseek" in m["id"]]'
 ```
 
-مدل فعلی production: مربی روی `anthropic/claude-sonnet-4.5` (بینایی‌دار) و
-پاک‌سازی محتوا روی `xiaomi/mimo-v2.6-flash`.
+مدل فعلی production: مربی روی `deepseek/deepseek-v4.1-flash-1017` (بینایی‌دار و
+reasoning) و پاک‌سازی محتوا روی `xiaomi/mimo-v2.6-flash`.
 
 برای تست دستی خواندن PDF با همان کلید (بدون چاپ کلید) می‌توانید یک PDF کوچک
 base64 کنید و همان بلاک `{"type":"file","file":{"filename":...,"file_data":"data:application/pdf;base64,..."}}`

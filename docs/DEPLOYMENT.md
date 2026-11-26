@@ -53,7 +53,7 @@ TGSIDECAR_KEY=...              # کلید بک‌اند ↔ tgsidecar
 TG_API_ID / TG_API_HASH        # اپلیکیشن تلگرام (MTProto)
 PAYMENT_*                      # درگاه (PAYMENT_DEV_MODE برای تست)
 LLM_BASE_URL / LLM_API_KEY / LLM_MODEL          # مدل مشترک (پاک‌سازی محتوا)
-COACH_LLM_MODEL                                 # مدل مربی (پیش‌فرض anthropic/claude-sonnet-4.5، بینایی‌دار)
+COACH_LLM_MODEL                                 # مدل مربی (پیش‌فرض deepseek/deepseek-v4.1-flash-1017، بینایی‌دار)
 OPS_BOT_TOKEN / OPS_CHANNEL_ID # کانال گزارش پرداخت (خالی = خاموش)
 OPS_REPORT_TOKEN               # توکن روت /api/v1/ops/payment-report (خالی = خاموش)
 ```

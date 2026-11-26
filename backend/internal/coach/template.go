@@ -1441,8 +1441,8 @@ const extractProgramPrompt = `تو دستیار یک مربی ورزشی حرف�
 هیچ تشخیص یا توصیهٔ پزشکی نده و عددی از خودت نساز.`
 
 // analyzeProgram sends one uploaded file to the model and returns its compact
-// summary. Images go as image_url, PDFs as the OpenRouter file block (Claude
-// reads them natively).
+// summary. Images go as image_url, PDFs as the OpenRouter file block (the
+// gateway's vision models read them natively).
 func (t *Template) analyzeProgram(bc *engine.BotContext, data []byte, mime, name string) (string, error) {
 	client := coachLLM(bc)
 	if client == nil || !client.Enabled() {

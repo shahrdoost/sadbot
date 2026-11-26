@@ -28,10 +28,17 @@ type recMsg struct {
 	KBD    json.RawMessage
 }
 
+type recPhoto struct {
+	ChatID  int64
+	URL     string
+	Caption string
+}
+
 type recSender struct {
 	mu      sync.Mutex
 	sent    []recMsg
 	deleted []int64
+	photos  []recPhoto
 	albums  [][]engine.PhotoItem
 }
 
@@ -47,6 +54,13 @@ func (r *recSender) Edit(ctx context.Context, chatID, msgID int64, text string, 
 }
 
 func (r *recSender) AnswerCallback(ctx context.Context, callbackID, text string) error { return nil }
+
+func (r *recSender) SendPhoto(ctx context.Context, chatID int64, fileID, caption string, kbd json.RawMessage) (*telegram.Message, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.photos = append(r.photos, recPhoto{ChatID: chatID, URL: fileID, Caption: caption})
+	return &telegram.Message{MessageID: int64(2000 + len(r.photos)), Chat: telegram.Chat{ID: chatID}}, nil
+}
 
 func (r *recSender) SendPhotoAlbum(ctx context.Context, chatID int64, items []engine.PhotoItem) ([]*telegram.Message, error) {
 	r.mu.Lock()
@@ -372,9 +386,11 @@ func TestRevisionUsesPreviousPlanAndRequest(t *testing.T) {
 }
 
 func TestLLMErrorOffersRetryThenSucceeds(t *testing.T) {
+	// The llm client retries transient 5xx three times, so the first coach
+	// attempt has to fail all three requests before the error UI appears.
 	stub := &llmStub{
 		status: func(call int) int {
-			if call == 1 {
+			if call <= 3 {
 				return http.StatusInternalServerError
 			}
 			return http.StatusOK
@@ -400,8 +416,8 @@ func TestLLMErrorOffersRetryThenSucceeds(t *testing.T) {
 
 	send(eng, sender, bot, labelRetry)
 
-	if stub.callCount() != 2 {
-		t.Fatalf("llm calls = %d, want 2", stub.callCount())
+	if stub.callCount() != 4 {
+		t.Fatalf("llm calls = %d, want 4 (3 retries + manual retry)", stub.callCount())
 	}
 	if !strings.Contains(sender.allText(), "برنامهٔ نهایی") {
 		t.Fatalf("retry plan not sent:\n%s", sender.allText())
