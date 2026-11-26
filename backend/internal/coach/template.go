@@ -233,14 +233,14 @@ func (t *Template) DefaultTexts() []byte {
 		"coach.history.plan_rev": "اصلاح",
 		"coach.images.title": "🖼 تصاویر {n} حرکت این برنامه:",
 		"coach.images.empty": "برای حرکات این برنامه عکسی پیدا نشد.\n\nاگر نام انگلیسی حرکت را می‌دانی، همان را در گوگل یا یوتیوب جستجو کن.",
-		"coach.quota.plan": "🎁 سهمیهٔ ۲ برنامهٔ رایگانت تمام شده.\n\nبرای ساخت برنامهٔ جدید {price} تومان پرداخت کن. بعد از پرداخت، «📝 ساخت برنامه» رو بزن.",
+		"coach.quota.plan": "🎁 سهمیهٔ برنامه‌های رایگانت تمام شده.\n\nبرای ساخت برنامهٔ جدید {price} تومان پرداخت کن. بعد از پرداخت، «🔄 برنامه جدید» رو بزن.",
 		"coach.quota.revisions": "✏️ ۱۰ اصلاح این برنامه تموم شده.\n\nبرای ۱۰ اصلاح جدید {price} تومان پرداخت کن. بعد از پرداخت، «✏️ اصلاح برنامه» رو بزن.",
 		"coach.pay.plan_title": "💳 خرید برنامهٔ جدید",
 		"coach.pay.revisions_title": "💳 خرید بستهٔ ۱۰ اصلاح",
 		"coach.pay.vpn": "⚠️ قبل از ورود به درگاه پرداخت، فیلترشکن (VPN) رو خاموش کن. بعد از پرداخت می‌تونی روشنش کنی.",
 		"coach.pay.unavailable": "⚠️ سرویس پرداخت الان در دسترس نیست. کمی بعد دوباره تلاش کن.",
 		"coach.pay.not_verified": "⏳ پرداختت هنوز تایید نشده. اگر پرداخت کردی، یک دقیقه بعد دوباره «✅ بررسی پرداخت» رو بزن.",
-		"coach.pay.verified": "✅ پرداخت تایید شد.\n\nاگر برنامه خریدی «📝 ساخت برنامه» رو بزن؛ اگر بستهٔ اصلاح خریدی «✏️ اصلاح برنامه» رو بزن.",
+		"coach.pay.verified": "✅ پرداخت تایید شد.\n\nاگر برنامه خریدی «🔄 برنامه جدید» رو بزن؛ اگر بستهٔ اصلاح خریدی «✏️ اصلاح برنامه» رو بزن.",
 		"coach.file.rev.saved": "✅ فایل {n} تحلیل و به تاریخچهٔ تمرین اضافه شد.\n\nاگر توضیحی داری بنویس، بعد «{apply}» رو بزن؛ اگر نه، همین حالا «{apply}» رو بزن.",
 		"coach.revision.note_saved": "✅ توضیحت ثبت شد.\n\nحالا «{apply}» رو بزن تا برنامه بر اساس فایل‌های جدید و همین توضیح به‌روز بشه.",
 		"coach.file.main.saved": "✅ فایل {n} تحلیل و به تاریخچهٔ تمرین اضافه شد.\n\nبرای اعمال روی برنامه، «✏️ اصلاح برنامه» رو بزن.",
@@ -700,6 +700,9 @@ func formatToman(n int) string {
 // offerPlanPurchase is shown when the free plans are used up and no plan
 // credit is left.
 func (t *Template) offerPlanPurchase(bc *engine.BotContext) {
+	// The purchase buttons live on the main menu, so park the flow there; the
+	// user then presses «🔄 برنامه جدید» as the copy says.
+	setStep(bc, stepMain)
 	price := bc.PriceInt("coach_plan_price", 250000)
 	text := fill(ttext(bc, "coach.quota.plan", defaultQuotaPlan), "price", formatToman(price))
 	t.sendCoachPayment(bc, text, price, payment.KindCoachPlan, 1,
@@ -708,6 +711,9 @@ func (t *Template) offerPlanPurchase(bc *engine.BotContext) {
 
 // offerRevisionPurchase is shown when the current plan's revisions run out.
 func (t *Template) offerRevisionPurchase(bc *engine.BotContext) {
+	// Back to the main menu so «✏️ اصلاح برنامه» starts a fresh revision
+	// instead of being read as revision text that burns a credit.
+	setStep(bc, stepMain)
 	price := bc.PriceInt("coach_revision_pack_price", 150000)
 	size := bc.PriceInt("coach_revision_pack_size", 10)
 	text := fill(ttext(bc, "coach.quota.revisions", defaultQuotaRevs), "price", formatToman(price))
@@ -737,6 +743,9 @@ func (t *Template) sendCoachPayment(bc *engine.BotContext, text string, price in
 		return
 	}
 	if url == "dev://payment-success" {
+		// The credit was written to the row by the payment service; re-read it
+		// so this update's stale snapshot does not erase it.
+		bc.ReloadState()
 		bc.ReplyKBD(text+"\n\n✅ پرداخت آزمایشی تایید شد. دوباره عمل را انجام بده.", mainRows(bc))
 		return
 	}
@@ -1832,8 +1841,9 @@ func (t *Template) verifyCoachPayment(bc *engine.BotContext) {
 		bc.Reply(ttext(bc, "coach.pay.not_verified", defaultPayNotVerified))
 		return
 	}
-	// Do not SaveState here: the credit was written by the payment service,
-	// and bc.State is a stale snapshot that would overwrite it.
+	// Do not SaveState a stale snapshot here: the credit was written by the
+	// payment service, so refresh the in-memory state before replying.
+	bc.ReloadState()
 	bc.ReplyKBD(ttext(bc, "coach.pay.verified", defaultPayVerified), mainRows(bc))
 }
 

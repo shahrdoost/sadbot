@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 	"time"
 
@@ -368,14 +369,14 @@ func (s *Service) fulfill(ctx context.Context, paymentID uuid.UUID) error {
 		s.ops.PaymentSettled(ctx, p, who)
 	}
 	if s.notifier != nil {
-		text := fmt.Sprintf("✅ پرداخت تایید شد!\n+%d سکه به حسابت اضافه شد.", p.Coins)
+		text := fmt.Sprintf("✅ پرداخت تایید شد!\n+%s سکه به حسابت اضافه شد.", faDigits(p.Coins))
 		switch p.Kind {
 		case KindSubscription:
 			text = "✅ اشتراک پریموم فعال شد!\nتا ۳۰ روز جستجوی رایگان و ۳۰٪ تخفیف خرید سکه داری."
 		case KindCoachPlan:
-			text = "✅ پرداخت تایید شد!\n۱ برنامهٔ جدید به سهمیه‌ات اضافه شد. برای ساخت، «📝 ساخت برنامه» را بزن."
+			text = "✅ پرداخت تایید شد!\n۱ برنامهٔ جدید به سهمیه‌ات اضافه شد. برای ساخت، «🔄 برنامه جدید» را بزن."
 		case KindCoachRevisions:
-			text = fmt.Sprintf("✅ پرداخت تایید شد!\n%d اصلاح جدید به این برنامه اضافه شد. حالا می‌تونی «✏️ اصلاح برنامه» رو بزنی.", p.Coins)
+			text = fmt.Sprintf("✅ پرداخت تایید شد!\n%s اصلاح جدید به این برنامه اضافه شد. حالا می‌تونی «✏️ اصلاح برنامه» رو بزنی.", faDigits(p.Coins))
 		}
 		s.notifier.NotifyUser(p.BotID, *p.UserID, text)
 	}
@@ -394,4 +395,16 @@ func (s *Service) VerifyLatestPending(ctx context.Context, botID uuid.UUID, user
 		return fmt.Errorf("no pending payment")
 	}
 	return s.Complete(ctx, latest.ID)
+}
+
+// faDigits renders a number with Persian digits, matching the bot copy.
+func faDigits(n int) string {
+	digits := "۰۱۲۳۴۵۶۷۸۹"
+	out := []rune(strconv.Itoa(n))
+	for i, r := range out {
+		if r >= '0' && r <= '9' {
+			out[i] = []rune(digits)[r-'0']
+		}
+	}
+	return string(out)
 }

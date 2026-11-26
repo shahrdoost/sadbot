@@ -1,6 +1,6 @@
 # اسکیمای دیتابیس
 
-> PostgreSQL 16 — مایگریشن‌ها: `backend/migrations/0001_init` تا `0017_coach`
+> PostgreSQL 16 — مایگریشن‌ها: `backend/migrations/0001_init` تا `0018_payment_kinds`
 > قواعد کلی:
 > - پول: `BIGINT` (هرگز float)؛ نمایش تومان در UI (÷۱۰).
 > - هر سطر bot-scoped دارای `bot_id UUID` با FK به `bots` (`ON DELETE CASCADE`).
@@ -85,7 +85,7 @@ audit_logs
 ## مالی
 
 ### `payments`
-`user_id`, `amount_rials BIGINT`, `kind` (`manual`|`coin_package`|`subscription`), `gateway` (`manual`|`catroom.ir`), `status` (`pending`|`verified`|`failed`|`refunded`)
+`user_id`, `amount_rials BIGINT`, `kind` (`manual`|`coin_package`|`subscription`|`coach_plan`|`coach_revisions`), `gateway` (`manual`|`catroom.ir`), `status` (`pending`|`verified`|`failed`|`refunded`)
 
 ### `subscriptions`
 `plan`, `status` (`active`|`cancelled`|`expired`), `amount_rials`, `started_at`, `expires_at`
@@ -218,6 +218,7 @@ audit_logs
 | 0015 | ticket_thread | `support_ticket_messages` — گفتگوی تیکت پشتیبانی (هر نوبت کاربر/ادمین)؛ پاسخ‌های قدیمی به رشته backfill می‌شوند |
 | 0016 | outbound_retries | صف ماندگار ارسال بین‌پلتفرمی: `kind` (`text`\|`photo`\|`match`)، `platform`/`chat_id`، `target` (متن یا file_id مبدأ)، `source_platform`، `attempts`/`next_at` — ری‌استارت صف را پاک نمی‌کند |
 | 0017 | coach | افزودن `coach` به CHECK قالب‌ها؛ پروفایل و برنامهٔ تمرینی در `bot_end_users.state` نگه‌داری می‌شود (بدون جدول جدید) |
+| 0018 | payment_kinds | افزودن `coach_plan` و `coach_revisions` به CHECK ستون `payments.kind` (بدون این، خرید برنامه/بستهٔ اصلاح با خطای 23514 شکست می‌خورد) |
 
 ## الگوهای اتمیک
 

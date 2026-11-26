@@ -322,7 +322,7 @@ func TestBuyCoachRevisions_DevModeCreditsPack(t *testing.T) {
 			t.Fatalf("payment = %+v", p)
 		}
 	}
-	if len(notes.texts) != 1 || !strings.Contains(notes.texts[0], "10 اصلاح") {
+	if len(notes.texts) != 1 || !strings.Contains(notes.texts[0], "۱۰ اصلاح") {
 		t.Fatalf("notifications = %v", notes.texts)
 	}
 

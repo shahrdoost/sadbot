@@ -853,6 +853,17 @@ func (bc *BotContext) SaveState() {
 	}
 }
 
+// ReloadState re-reads the user's state from the store. Use it after another
+// writer changed the row mid-update (e.g. a payment that credited quotas), so
+// the in-memory snapshot does not overwrite that change on the next SaveState.
+func (bc *BotContext) ReloadState() {
+	raw, err := bc.users.GetState(context.Background(), bc.BotID, bc.UserID)
+	if err != nil || len(raw) == 0 {
+		return
+	}
+	bc.State = decodeState(raw)
+}
+
 func (bc *BotContext) buildKeyboard(scene map[string]any) json.RawMessage {
 	rows, _ := scene["rows"].([]any)
 	if len(rows) == 0 {
