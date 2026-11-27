@@ -265,6 +265,21 @@ func sendUpdate(eng *engine.Engine, sender *recSender, bot *domain.Bot, upd *tel
 	eng.HandleUpdate(context.Background(), "telegram", bot, sender, upd)
 }
 
+func cbUpdate(data string) *telegram.Update {
+	return &telegram.Update{
+		UpdateID: 5,
+		CallbackQuery: &telegram.CallbackQuery{
+			ID:   "cb-coach",
+			Data: data,
+			From: telegram.User{ID: 700, FirstName: "کاربر"},
+			Message: &telegram.Message{
+				MessageID: 50,
+				Chat:      telegram.Chat{ID: 500, Type: "private"},
+			},
+		},
+	}
+}
+
 func onboard(t *testing.T, eng *engine.Engine, sender *recSender, bot *domain.Bot, health string) {
 	t.Helper()
 	send(eng, sender, bot, "/start")
@@ -975,6 +990,41 @@ func TestMainMenuShowsProfileAndSubscriptionStatus(t *testing.T) {
 	}
 }
 
+// The subscription screen is also the upgrade screen: status, live prices and
+// a payment button must all be there, before any quota runs out.
+func TestAccountScreenOffersUpgradeWithLivePrices(t *testing.T) {
+	eng, sender, users, bot := newPayFixture(t, &llmStub{})
+
+	onboard(t, eng, sender, bot, "ندارم")
+	send(eng, sender, bot, labelAccount)
+
+	out := sender.last().Text
+	for _, want := range []string{
+		"وضعیت اشتراک",
+		"ارتقا اشتراک",
+		"برنامهٔ جدید — ۲۵۰٬۰۰۰ تومان",
+		"بستهٔ ۱۰ اصلاح — ۱۵۰٬۰۰۰ تومان",
+		"سهمیهٔ رایگان باقی‌مانده: ۱ برنامه",
+		"برای خرید، دکمهٔ زیر رو بزن",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("account upgrade missing %q:\n%s", want, out)
+		}
+	}
+
+	kbd := string(sender.last().KBD)
+	for _, want := range []string{"act:coach:buy:plan", "act:coach:buy:revisions", "act:coach:home"} {
+		if !strings.Contains(kbd, want) {
+			t.Errorf("account keyboard missing %q:\n%s", want, kbd)
+		}
+	}
+
+	// opening the screen must not create a payment on its own
+	if got := quotaOf(t, users, "plan_credits"); got != 0 {
+		t.Fatalf("plan_credits = %d after viewing, want 0", got)
+	}
+}
+
 func TestProfileScreenBeforeOnboarding(t *testing.T) {
 	stub := &llmStub{}
 	eng, sender, _, bot := newFixture(t, stub)
@@ -996,6 +1046,18 @@ func TestProfileScreenBeforeOnboarding(t *testing.T) {
 	}
 	if !strings.Contains(sender.last().Text, "مجموع برنامه‌های ساخته‌شده: ۰") {
 		t.Fatalf("account before onboarding = %q", sender.last().Text)
+	}
+	// upgrade is offered even before the first plan, but only for a plan: a
+	// revision pack without a plan would do nothing.
+	if !strings.Contains(sender.last().Text, "ارتقا اشتراک") {
+		t.Fatalf("account before onboarding missing upgrade = %q", sender.last().Text)
+	}
+	kbd := string(sender.last().KBD)
+	if !strings.Contains(kbd, "act:coach:buy:plan") {
+		t.Fatalf("account before onboarding missing plan purchase:\n%s", kbd)
+	}
+	if strings.Contains(kbd, "act:coach:buy:revisions") {
+		t.Fatalf("revision pack offered before any plan:\n%s", kbd)
 	}
 }
 

@@ -238,6 +238,8 @@ async def main():
     rec("profile-screen", r, contains="جنسیت")
     r = await d.send("💳 اشتراک من", wait=20.0, want="وضعیت اشتراک")
     rec("account-screen", r, contains="برنامه‌های رایگان باقی‌مانده")
+    # The subscription screen is also the upgrade screen (live price + buy button).
+    rec("account-upgrade", r, contains="ارتقا اشتراک")
 
     # Every movement in the plan should come with its picture (media group).
     before_photos = await d.ids()

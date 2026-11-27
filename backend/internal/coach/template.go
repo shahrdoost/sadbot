@@ -227,6 +227,10 @@ func (t *Template) DefaultTexts() []byte {
 		"coach.profile.empty": "👤 هنوز اطلاعاتی ازت ثبت نشده.\n\nاز دکمه‌های پایین شروع کن یا /start رو بفرست.",
 		"coach.account": "💳 وضعیت اشتراک تو\n\n🎁 برنامه‌های رایگان باقی‌مانده: {free}\n💳 اعتبار برنامهٔ خریداری‌شده: {credits}\n✏️ اصلاح‌های این برنامه: {used} از {limit} ({left} باقی‌مانده)\n➕ اعتبار اصلاح خریداری‌شده: {extra}\n📋 مجموع برنامه‌های ساخته‌شده: {plans}\n\nبرای برنامهٔ جدید «🔄 برنامه جدید» و برای تغییر برنامه «✏️ اصلاح برنامه» رو بزن.",
 		"coach.account.noplan": "💳 وضعیت اشتراک تو\n\n🎁 برنامه‌های رایگان باقی‌مانده: {free}\n💳 اعتبار برنامهٔ خریداری‌شده: {credits}\n📋 مجموع برنامه‌های ساخته‌شده: {plans}\n\nبرای ساخت برنامه، از دکمه‌های پایین شروع کن.",
+		"coach.account.upgrade": "🚀 ارتقا اشتراک\n\n💳 برنامهٔ جدید — {plan_price} تومان: یک برنامهٔ کامل و اختصاصی با {revisions} اصلاح رایگان.\n✏️ بستهٔ {pack_size} اصلاح — {revision_price} تومان: وقتی اصلاح‌های رایگان برنامه تموم شد.\n\n🎁 سهمیهٔ رایگان باقی‌مانده: {free_plans} برنامه.\n\nبرای خرید، دکمهٔ زیر رو بزن 👇",
+		"coach.account.upgrade.noplan": "🚀 ارتقا اشتراک\n\n💳 برنامهٔ جدید — {plan_price} تومان: یک برنامهٔ کامل و اختصاصی با {revisions} اصلاح رایگان.\n\n🎁 سهمیهٔ رایگان باقی‌مانده: {free_plans} برنامه.\n\nبرای خرید، دکمهٔ زیر رو بزن 👇",
+		"coach.account.buy_plan": "یک برنامهٔ تمرینی کامل و اختصاصی بر اساس پروفایل فعلیت می‌سازی، با {revisions} اصلاح رایگان.\n\nبعد از پرداخت «🔄 برنامه جدید» رو بزن.",
+		"coach.account.buy_revisions": "{size} اصلاح به برنامهٔ فعلیت اضافه می‌شه تا هر چند بار که خواستی تغییرش بدی.\n\nبعد از پرداخت «✏️ اصلاح برنامه» رو بزن.",
 		"coach.no.plan": "هنوز برنامه‌ای نساختی. اول اطلاعاتت رو کامل کن تا برنامه بسازم.",
 		"coach.unknown": "متوجه نشدم 🤔\n\nاز دکمه‌های پایین استفاده کن یا /help رو بزن.",
 		"coach.invalid.choice": "گزینه رو از دکمه‌های پایین انتخاب کن.",
@@ -349,6 +353,10 @@ var (
 	defaultProfileEmpty   = textDefaults["coach.profile.empty"]
 	defaultAccount        = textDefaults["coach.account"]
 	defaultAccountNoPlan  = textDefaults["coach.account.noplan"]
+	defaultAccountUpgrade = textDefaults["coach.account.upgrade"]
+	defaultAccountUpNoPl  = textDefaults["coach.account.upgrade.noplan"]
+	defaultAccountBuyPlan = textDefaults["coach.account.buy_plan"]
+	defaultAccountBuyRevs = textDefaults["coach.account.buy_revisions"]
 	defaultNoPlan         = textDefaults["coach.no.plan"]
 	defaultUnknown        = textDefaults["coach.unknown"]
 	defaultInvalidChoice  = textDefaults["coach.invalid.choice"]
@@ -765,6 +773,31 @@ func (t *Template) offerRevisionPurchase(bc *engine.BotContext) {
 		"price", formatToman(price),
 		"size", faDigits(size),
 		"limit", faDigits(revisionLimit(bc)))
+	title := fill(ttext(bc, "coach.pay.revisions_title", defaultPayRevsTitle),
+		"size", faDigits(size))
+	t.sendCoachPayment(bc, text, price, payment.KindCoachRevisions, size, title)
+}
+
+// buyPlanFromAccount starts a plan purchase from the «اشتراک من» screen. The
+// quota wall copy says the free plans are gone, which is wrong here — the user
+// may still have free plans and simply wants an extra one.
+func (t *Template) buyPlanFromAccount(bc *engine.BotContext) {
+	setStep(bc, stepMain)
+	price := bc.PriceInt("coach_plan_price", 250000)
+	text := fill(ttext(bc, "coach.account.buy_plan", defaultAccountBuyPlan),
+		"revisions", faDigits(revisionLimit(bc)))
+	t.sendCoachPayment(bc, text, price, payment.KindCoachPlan, 1,
+		ttext(bc, "coach.pay.plan_title", defaultPayPlanTitle))
+}
+
+// buyRevisionPackFromAccount starts a revision-pack purchase from the
+// «اشتراک من» screen, before the current allowance is exhausted.
+func (t *Template) buyRevisionPackFromAccount(bc *engine.BotContext) {
+	setStep(bc, stepMain)
+	price := bc.PriceInt("coach_revision_pack_price", 150000)
+	size := bc.PriceInt("coach_revision_pack_size", 10)
+	text := fill(ttext(bc, "coach.account.buy_revisions", defaultAccountBuyRevs),
+		"size", faDigits(size))
 	title := fill(ttext(bc, "coach.pay.revisions_title", defaultPayRevsTitle),
 		"size", faDigits(size))
 	t.sendCoachPayment(bc, text, price, payment.KindCoachRevisions, size, title)
@@ -1864,13 +1897,20 @@ func (t *Template) showProfile(bc *engine.BotContext) {
 }
 
 // showAccount prints the subscription status: free plans left, purchased plan
-// credits and the revision allowance of the current plan.
+// credits and the revision allowance of the current plan. The same screen is
+// the upgrade point: the live prices and the two purchase buttons ride on it,
+// so a user never has to burn the free quota first to find the paywall.
 func (t *Template) showAccount(bc *engine.BotContext) {
 	setStep(bc, stepMain)
+	hasPlan := true
 	key, def := "coach.account", defaultAccount
 	if plan, _ := stateData(bc)["plan"].(string); strings.TrimSpace(plan) == "" {
 		key, def = "coach.account.noplan", defaultAccountNoPlan
+		hasPlan = false
 	}
+	planPrice := bc.PriceInt("coach_plan_price", 250000)
+	packSize := bc.PriceInt("coach_revision_pack_size", 10)
+	revPrice := bc.PriceInt("coach_revision_pack_price", 150000)
 	msg := fill(ttext(bc, key, def),
 		"free", faDigits(freePlansLeft(bc)),
 		"credits", faDigits(quotaInt(bc, "plan_credits")),
@@ -1879,7 +1919,31 @@ func (t *Template) showAccount(bc *engine.BotContext) {
 		"left", faDigits(revisionsLeft(bc)),
 		"extra", faDigits(quotaInt(bc, "revision_credits")),
 		"plans", faDigits(quotaInt(bc, "total_plans")))
-	bc.ReplyKBD(msg, mainRows(bc))
+	// The upgrade section quotes the base allowance, not the current limit:
+	// revision credits are a purchase, so calling them free would be a lie.
+	upKey, upDef := "coach.account.upgrade", defaultAccountUpgrade
+	if !hasPlan {
+		upKey, upDef = "coach.account.upgrade.noplan", defaultAccountUpNoPl
+	}
+	msg += "\n\n" + fill(ttext(bc, upKey, upDef),
+		"free_plans", faDigits(freePlansLeft(bc)),
+		"revisions", faDigits(bc.PriceInt("coach_max_revisions", 2)),
+		"plan_price", formatToman(planPrice),
+		"pack_size", faDigits(packSize),
+		"revision_price", formatToman(revPrice))
+	rows := [][]engine.InlineButton{
+		{{Label: "💳 خرید برنامهٔ جدید — " + formatToman(planPrice) + " تومان",
+			Callback: "act:coach:buy:plan"}},
+	}
+	// A revision pack only makes sense once there is a plan to revise.
+	if hasPlan {
+		rows = append(rows, []engine.InlineButton{
+			{Label: "✏️ خرید " + faDigits(packSize) + " اصلاح — " + formatToman(revPrice) + " تومان",
+				Callback: "act:coach:buy:revisions"},
+		})
+	}
+	rows = append(rows, []engine.InlineButton{{Label: labelHome, Callback: "act:coach:home"}})
+	bc.ReplyInline(msg, rows)
 }
 
 // showExerciseImages sends one photo per movement, each with its own caption.
@@ -1933,6 +1997,12 @@ func (t *Template) HandleAction(bc *engine.BotContext, action string) bool {
 		return true
 	case "coach:pay:verify":
 		t.verifyCoachPayment(bc)
+		return true
+	case "coach:buy:plan":
+		t.buyPlanFromAccount(bc)
+		return true
+	case "coach:buy:revisions":
+		t.buyRevisionPackFromAccount(bc)
 		return true
 	}
 	return false

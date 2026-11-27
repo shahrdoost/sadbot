@@ -248,3 +248,26 @@ func TestPurchasedRevisionCreditIsNotWipedByTheReply(t *testing.T) {
 		t.Fatalf("revisions_used = %d, want 11", got)
 	}
 }
+
+// TestAccountUpgradePurchasesCredits: the two buttons on «اشتراک من» must
+// actually create the credit, without waiting for a quota wall.
+func TestAccountUpgradePurchasesCredits(t *testing.T) {
+	stub := &llmStub{reply: func(int, string) string { return "برنامهٔ تست" }}
+	eng, sender, users, bot := newPayFixture(t, stub)
+	onboard(t, eng, sender, bot, "ندارم")
+
+	send(eng, sender, bot, labelAccount)
+
+	sendUpdate(eng, sender, bot, cbUpdate("act:coach:buy:plan"))
+	if !strings.Contains(sender.allText(), "پرداخت آزمایشی تایید شد") {
+		t.Fatalf("account plan purchase not confirmed:\n%s", sender.allText())
+	}
+	if got := quotaOf(t, users, "plan_credits"); got != 1 {
+		t.Fatalf("plan_credits = %d, want 1 after the account purchase", got)
+	}
+
+	sendUpdate(eng, sender, bot, cbUpdate("act:coach:buy:revisions"))
+	if got := quotaOf(t, users, "revision_credits"); got != 10 {
+		t.Fatalf("revision_credits = %d, want 10 after the account purchase", got)
+	}
+}
