@@ -10,7 +10,7 @@
 | [DATING_TEMPLATE.md](./DATING_TEMPLATE.md) | تمپلیت دوستیابی — پورت کامل kpkchat: چت، مرور، اقتصاد سکه، state machine، مچر |
 | [CONTENT_TEMPLATE.md](./CONTENT_TEMPLATE.md) | تمپلیت محتوا — پورت sadcontent: جمع‌آوری از فولدر تلگرام، AI، رندر کارت، انتشار در کانال |
 | [GAME_TEMPLATES.md](./GAME_TEMPLATES.md) | تمام تمپلیت‌های بازی: بومبلند، سنگ‌کاغذ‌قیچی، فراوانی، لینک‌ساز، کی منو دیده، چت ناشناس، تپ‌کلیک، فال |
-| [COACH_TEMPLATE.md](./COACH_TEMPLATE.md) | تمپلیت مربی هوشمند — مرجع کامل: ساختار کد، ماشین حالت، منوها، تحلیل PDF/عکس، تولید برنامه، تصاویر حرکات، سهمیه/پرداخت، پنل کاربران، متن‌های قابل ویرایش |
+| [COACH_TEMPLATE.md](./COACH_TEMPLATE.md) | تمپلیت مربی هوشمند — مرجع کامل: ساختار کد، ماشین حالت، منوها، چندنفره (افراد)، تحلیل PDF/عکس، تولید برنامه، تصاویر حرکات، سهمیه/پرداخت، پنل کاربران (شامل کارت افراد)، متن‌های قابل ویرایش |
 | [COACH_EXERCISES.md](./COACH_EXERCISES.md) | نگاشت حرکات مربی به تصاویر free-exercise-db (aliasهای فارسی/انگلیسی) |
 | [PAYMENT.md](./PAYMENT.md) | سیستم پرداخت یکپارچه — درگاه catroom.ir، GameCreditor، سوییپر |
 | [DEPLOYMENT.md](./DEPLOYMENT.md) | دیپلوی production روی سرور، داکر، runbook عملیاتی |
