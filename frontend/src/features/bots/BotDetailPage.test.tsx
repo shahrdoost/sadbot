@@ -841,3 +841,58 @@ describe('content bot', () => {
     expect(screen.queryByRole('button', { name: 'کلون بات' })).not.toBeInTheDocument()
   })
 })
+
+describe('LikesTab', () => {
+  it('renders the most-liked leaderboard and the who-liked-whom feed', async () => {
+    stubFetch((url) => {
+      if (url.includes('/admin/likes/top')) {
+        return jsonResponse({
+          users: [
+            {
+              user_id: 2,
+              name: 'سارا',
+              telegram_id: 222,
+              platform: 'telegram',
+              gender: 'female',
+              age: 22,
+              city: 'تهران',
+              likes_received: 2,
+              super_received: 1,
+              last_like_at: '2026-11-27T10:00:00Z',
+            },
+          ],
+          total: 1,
+        })
+      }
+      if (url.includes('/admin/likes')) {
+        return jsonResponse({
+          likes: [
+            {
+              from_user_id: 1,
+              from_name: 'امیر',
+              from_telegram_id: 111,
+              from_platform: 'telegram',
+              to_user_id: 2,
+              to_name: 'سارا',
+              to_telegram_id: 222,
+              to_platform: 'kat',
+              kind: 'like',
+              created_at: '2026-11-27T10:00:00Z',
+            },
+          ],
+          total: 1,
+        })
+      }
+      return stubBase(url) ?? jsonResponse({})
+    })
+    renderDetail('/bots/bot1?tab=likes')
+
+    const tab = await screen.findByRole('button', { name: '❤️ لایک‌ها' })
+    expect(tab.className).toContain('text-brand-600')
+    expect(await screen.findByText('🏆 بیشترین لایک دریافتی')).toBeInTheDocument()
+    // the liker appears in the feed and the recipient in both tables
+    expect((await screen.findAllByText('امیر')).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('سارا').length).toBe(2)
+    expect(screen.getAllByText('❤️ لایک').length).toBeGreaterThan(0)
+  })
+})

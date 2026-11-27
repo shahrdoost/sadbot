@@ -31,10 +31,12 @@ import {
   useListDatingUsersQuery,
   useListDiscountsQuery,
   useListEventsQuery,
+  useListLikesQuery,
   useListPaymentsQuery,
   useListRecentChatMessagesQuery,
   useListStuckUsersQuery,
   useListTicketsQuery,
+  useListTopLikedQuery,
   usePutConfigMutation,
   usePutChannelsMutation,
   usePutContentSettingsMutation,
@@ -75,10 +77,11 @@ function prettyJSON(value: unknown): string {
   return JSON.stringify(value, null, 2)
 }
 
-type Tab = 'users' | 'chats' | 'activity' | 'payments' | 'confessions' | 'tickets' | 'broadcast' | 'discounts' | 'health' | 'settings' | 'channels' | 'ai' | 'config' | 'content' | 'game' | 'players' | 'withdrawals'
+type Tab = 'users' | 'likes' | 'chats' | 'activity' | 'payments' | 'confessions' | 'tickets' | 'broadcast' | 'discounts' | 'health' | 'settings' | 'channels' | 'ai' | 'config' | 'content' | 'game' | 'players' | 'withdrawals'
 
 const datingTabs: Array<{ key: Tab; label: string }> = [
   { key: 'users', label: '👥 کاربران' },
+  { key: 'likes', label: '❤️ لایک‌ها' },
   { key: 'chats', label: '💬 چت‌ها' },
   { key: 'health', label: '🩺 سلامت و ریست' },
   { key: 'settings', label: '🎛 تنظیمات عددی' },
@@ -266,6 +269,7 @@ export default function BotDetailPage() {
       {isDuel && tab === 'withdrawals' && <WithdrawalsTab botId={id} />}
       {isCoach && tab === 'users' && <CoachUsersTab botId={id} />}
       {!isContent && !isGame && !isCoach && tab === 'users' && <UsersTab botId={id} />}
+      {!isContent && !isGame && !isCoach && tab === 'likes' && <LikesTab botId={id} />}
       {!isContent && !isGame && tab === 'chats' && <ChatsTab botId={id} />}
       {!isContent && !isGame && tab === 'health' && <HealthTab botId={id} />}
       {!isContent && !isGame && tab === 'settings' && <SettingsTab botId={id} />}
@@ -603,6 +607,127 @@ function UsersTab({ botId }: { botId: string }) {
       {detailFor != null && (
         <UserDetailDrawer botId={botId} userId={detailFor} onClose={() => setDetailFor(null)} />
       )}
+    </div>
+  )
+}
+
+// LikesTab is the browse-reaction console: the most-liked leaderboard plus a
+// filterable feed of who liked whom (the bot's dating_likes ledger).
+function LikesTab({ botId }: { botId: string }) {
+  const [kind, setKind] = useState('')
+  const [page, setPage] = useState(1)
+  const { data } = useListLikesQuery({ botId, kind: kind || undefined, page, size: 20 })
+  const { data: top } = useListTopLikedQuery(botId)
+  const kindMeta: Record<string, { label: string; cls: string }> = {
+    like: { label: '❤️ لایک', cls: 'text-rose-600 dark:text-rose-400' },
+    super: { label: '⭐ سوپرلایک', cls: 'text-amber-600 dark:text-amber-400' },
+    pass: { label: '⏭ رد شد', cls: 'text-slate-400 dark:text-slate-500' },
+  }
+  const filters = [
+    { key: '', label: 'لایک‌ها' },
+    { key: 'like', label: '❤️ لایک' },
+    { key: 'super', label: '⭐ سوپرلایک' },
+    { key: 'pass', label: '⏭ ردها' },
+  ]
+  const medal = ['🥇', '🥈', '🥉']
+  return (
+    <div className="space-y-4">
+      <div className="card">
+        <div className="p-4 border-b border-slate-200 dark:border-slate-700">
+          <div className="font-semibold">🏆 بیشترین لایک دریافتی</div>
+          <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            پروفایل‌هایی که بیشتر از همه لایک و سوپرلایک گرفته‌اند
+          </div>
+        </div>
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400">
+            <tr>
+              <th className="text-start px-4 py-3">#</th>
+              <th className="text-start px-4 py-3">نام</th>
+              <th className="text-start px-4 py-3">جنسیت / سن</th>
+              <th className="text-start px-4 py-3">شهر</th>
+              <th className="text-start px-4 py-3">پلتفرم</th>
+              <th className="text-start px-4 py-3">لایک دریافتی</th>
+              <th className="text-start px-4 py-3">سوپرلایک</th>
+              <th className="text-start px-4 py-3">آخرین لایک</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {top?.users.map((u, i) => (
+              <tr key={u.user_id} className="hover:bg-slate-50 dark:hover:bg-slate-800">
+                <td className="px-4 py-2">{medal[i] ?? toFaDigits(i + 1)}</td>
+                <td className="px-4 py-2">
+                  {u.name}
+                  <span className="ms-2 text-xs text-slate-400 dark:text-slate-500 font-mono" dir="ltr">({u.user_id})</span>
+                </td>
+                <td className="px-4 py-2">
+                  {u.gender === 'female' ? '👩' : u.gender === 'male' ? '👨' : '—'}
+                  {u.age ? ` ${toFaDigits(u.age)}` : ''}
+                </td>
+                <td className="px-4 py-2">{u.city ?? '—'}</td>
+                <td className="px-4 py-2"><PlatformBadge platform={u.platform} /></td>
+                <td className="px-4 py-2 font-semibold">{toFaDigits(u.likes_received)}</td>
+                <td className="px-4 py-2">{u.super_received ? `⭐ ${toFaDigits(u.super_received)}` : '—'}</td>
+                <td className="px-4 py-2 text-slate-500 dark:text-slate-400">{formatDateFa(u.last_like_at)}</td>
+              </tr>
+            ))}
+            {top && top.users.length === 0 && (
+              <tr><td colSpan={8} className="p-8 text-center text-slate-400 dark:text-slate-500">هنوز لایکی ثبت نشده</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="card">
+        <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-2">
+          <span className="font-semibold me-auto">
+            ❤️ لیست لایک‌ها ({toFaDigits(data?.total ?? 0)})
+          </span>
+          {filters.map((f) => (
+            <button
+              key={f.key}
+              className={`text-sm px-3 py-1.5 rounded-lg border ${kind === f.key ? 'bg-rose-50 dark:bg-rose-950 border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300' : 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'}`}
+              onClick={() => { setKind(f.key); setPage(1) }}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400">
+            <tr>
+              <th className="text-start px-4 py-3">از طرف</th>
+              <th className="text-start px-4 py-3"></th>
+              <th className="text-start px-4 py-3">برای</th>
+              <th className="text-start px-4 py-3">نوع</th>
+              <th className="text-start px-4 py-3">زمان</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {data?.likes.map((l) => (
+              <tr key={`${l.from_user_id}:${l.to_user_id}`} className="hover:bg-slate-50 dark:hover:bg-slate-800">
+                <td className="px-4 py-2">
+                  {l.from_name}
+                  <span className="ms-2 text-xs text-slate-400 dark:text-slate-500 font-mono" dir="ltr">({l.from_user_id})</span>
+                  <PlatformBadge platform={l.from_platform} />
+                </td>
+                <td className="px-2 py-2 text-slate-400">←</td>
+                <td className="px-4 py-2">
+                  {l.to_name}
+                  <span className="ms-2 text-xs text-slate-400 dark:text-slate-500 font-mono" dir="ltr">({l.to_user_id})</span>
+                  <PlatformBadge platform={l.to_platform} />
+                </td>
+                <td className={`px-4 py-2 ${kindMeta[l.kind]?.cls ?? ''}`}>{kindMeta[l.kind]?.label ?? l.kind}</td>
+                <td className="px-4 py-2 text-slate-500 dark:text-slate-400">{formatDateFa(l.created_at)}</td>
+              </tr>
+            ))}
+            {data && data.likes.length === 0 && (
+              <tr><td colSpan={5} className="p-8 text-center text-slate-400 dark:text-slate-500">واکنشی یافت نشد</td></tr>
+            )}
+          </tbody>
+        </table>
+        <Paginator page={page} total={data?.total ?? 0} onPage={setPage} />
+      </div>
     </div>
   )
 }

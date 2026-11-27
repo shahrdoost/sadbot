@@ -108,7 +108,7 @@ audit_logs
 بلاک دوطرفهٔ ۳۰ روزه
 
 ### `dating_likes`
-`kind` (`like`|`super`|`pass`)
+`kind` (`like`|`super`|`pass`), `notified_at` — زمان ارسال اعلان «یکی شمارو لایک کرد» برای گیرنده (migration 0019)؛ ردیف‌های `notified_at IS NULL` لایک‌های اعلان‌نشده‌اند و در اعلان بعدی جمع می‌شوند.
 
 ### `outbound_retries` — صف ماندگار ارسال بین‌پلتفرمی (migration 0016)
 `kind` (`text`\|`photo`\|`match`), `platform`, `chat_id`, `target` (متن، یا file_id مبدأ برای عکس), `source_platform`, `attempts` (سقف ۵), `next_at`, `last_error`. ایندکس جزئی `WHERE attempts < 5` روی `next_at`. ردیف در موفقیت (و در رسیدن به سقف) حذف می‌شود.
@@ -219,6 +219,7 @@ audit_logs
 | 0016 | outbound_retries | صف ماندگار ارسال بین‌پلتفرمی: `kind` (`text`\|`photo`\|`match`)، `platform`/`chat_id`، `target` (متن یا file_id مبدأ)، `source_platform`، `attempts`/`next_at` — ری‌استارت صف را پاک نمی‌کند |
 | 0017 | coach | افزودن `coach` به CHECK قالب‌ها؛ پروفایل و برنامهٔ تمرینی در `bot_end_users.state` نگه‌داری می‌شود (بدون جدول جدید) |
 | 0018 | payment_kinds | افزودن `coach_plan` و `coach_revisions` به CHECK ستون `payments.kind` (بدون این، خرید برنامه/بستهٔ اصلاح با خطای 23514 شکست می‌خورد) |
+| 0019 | like_notify | `dating_likes.notified_at` + ایندکس جزئی اعلان‌های در انتظار — اعلان بی‌نام «یکی شمارو لایک کرد» و دکمهٔ چت ۳ سکه‌ای با لایک‌کننده |
 
 ## الگوهای اتمیک
 

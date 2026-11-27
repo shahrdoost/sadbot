@@ -157,6 +157,9 @@ func NewRouter(d Deps) http.Handler {
 			// telegram-block probe + user-level block relationships
 			r.With(botPerm(domain.PermBotConfig)).Post("/api/v1/bots/{botID}/admin/telegram-blocks/scan", d.AdminOpsH.ScanTelegramBlocks)
 			r.With(botPerm(domain.PermBotRead)).Get("/api/v1/bots/{botID}/admin/blocks", d.AdminOpsH.BlockPairs)
+			// browse likes: who liked whom + the most-liked leaderboard
+			r.With(botPerm(domain.PermBotRead)).Get("/api/v1/bots/{botID}/admin/likes", d.AdminOpsH.Likes)
+			r.With(botPerm(domain.PermBotRead)).Get("/api/v1/bots/{botID}/admin/likes/top", d.AdminOpsH.TopLiked)
 		}
 
 		// coach per-user panel: profile, plans, revisions, history, quotas

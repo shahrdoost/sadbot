@@ -250,6 +250,9 @@ func (t *Template) HandleAction(bc *engine.BotContext, action string) bool {
 	if strings.HasPrefix(action, "browse") {
 		return handleBrowseAction(bc, st, action) || fallbackAction(bc)
 	}
+	if strings.HasPrefix(action, "likeback:") {
+		return handleLikeBackAction(bc, st, action)
+	}
 	if strings.HasPrefix(action, "notify:") {
 		return handleNotificationAction(bc, st, action) || fallbackAction(bc)
 	}

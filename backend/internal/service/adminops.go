@@ -487,3 +487,21 @@ func (s *AdminOpsService) BlockPairs(ctx context.Context, botID uuid.UUID) ([]po
 	}
 	return rows, nil
 }
+
+// Likes lists browse reactions (who liked whom) with both display names.
+// kind "" = like+super; pass/super can be selected explicitly.
+func (s *AdminOpsService) Likes(ctx context.Context, botID uuid.UUID, kind string, page, size int) ([]postgres.LikeRow, int, error) {
+	return s.dating.LikeActivity(ctx, botID, kind, page, size)
+}
+
+// TopLiked ranks profiles by received likes (the panel leaderboard).
+func (s *AdminOpsService) TopLiked(ctx context.Context, botID uuid.UUID, limit int) ([]postgres.TopLikedRow, error) {
+	rows, err := s.dating.TopLiked(ctx, botID, limit)
+	if err != nil {
+		return nil, err
+	}
+	if rows == nil {
+		rows = []postgres.TopLikedRow{}
+	}
+	return rows, nil
+}

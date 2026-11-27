@@ -1,6 +1,7 @@
 package dating
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"strconv"
@@ -10,6 +11,9 @@ import (
 	"sadbot/internal/domain"
 	"sadbot/internal/engine"
 	"sadbot/internal/repository/postgres"
+	"sadbot/internal/telegram"
+
+	"github.com/google/uuid"
 )
 
 // Browse is the Tinder-style card deck (phase 2): free like quota per day,
@@ -427,9 +431,160 @@ func browseReact(bc *engine.BotContext, st *Store, kind string) bool {
 		if tp, err := st.Profile(ctx, botID, target); err == nil && !tp.IsGhost {
 			_, _ = bc.SendToPlatform(tp.Platform, tp.TelegramID, "⭐ کسی به پروفایلت سوپرلایک زد!\nبا مرور پروفایل‌ها می‌تونی پیداش کنی.", 0)
 		}
+	} else {
+		// one-sided plain like: anonymous «someone liked you» prompt with a
+		// paid direct-chat button (never names the liker)
+		notifyLikeReceived(bc, st, target)
 	}
 	// the next card replaces this one in place (engine viewDrop)
 	return showNextCard(bc, st)
+}
+
+// likeNotifyText is the anonymous prompt body; count is how many likes piled
+// up before the prompt went out.
+func likeNotifyText(count int) string {
+	if count > 1 {
+		return fmt.Sprintf("💌 %d نفر شمارو لایک کردن!", count)
+	}
+	return "💌 یکی شمارو لایک کرده!"
+}
+
+// likeBackCost is the price of jumping straight into a chat with the liker
+// (subscribers chat for free, like every other direct chat).
+func likeBackCost(bc *engine.BotContext, botID uuid.UUID) int {
+	if hasSubscription(bc, botID) {
+		return 0
+	}
+	return bc.PriceInt("like_notify_chat_cost", 3)
+}
+
+// notifyLikeReceived sends the recipient of a plain like one anonymous prompt
+// with a «chat with the liker» button. Pending likes are aggregated and the
+// prompt is throttled per recipient (like_notify_gap_sec) so a burst of likes
+// does not spam the chat. The prompt only carries the liker's user id inside
+// the callback data — never a name.
+func notifyLikeReceived(bc *engine.BotContext, st *Store, toUserID int64) {
+	ctx := engineBG()
+	botID := botUUID(bc)
+	if bc.PriceInt("like_notify_enabled", 1) == 0 {
+		return
+	}
+	count, latest, lastAt, err := st.Repo().PendingLikeStats(ctx, botID, toUserID)
+	if err != nil || count == 0 || latest <= 0 {
+		return
+	}
+	gap := time.Duration(bc.PriceInt("like_notify_gap_sec", 60)) * time.Second
+	if gap > 0 && lastAt != nil && time.Since(*lastAt) < gap {
+		return // pending rows stay unnotified and ride the next prompt
+	}
+	recipient, err := st.Profile(ctx, botID, toUserID)
+	if err != nil || recipient.IsGhost || recipient.DeactivatedAt != nil {
+		return
+	}
+	cost := likeBackCost(bc, botID)
+	label := fmt.Sprintf("💬 چت مستقیم با لایک‌کننده (%d سکه)", cost)
+	if cost == 0 {
+		label = "💬 چت مستقیم با لایک‌کننده (رایگان)"
+	}
+	text := likeNotifyText(count) + "\n\nاگه بخوای می‌تونی بی‌واسطه باهاش چت کنی — اسمش رو بهت نمی‌گیم 😉"
+	buttons := [][]engine.InlineButton{{
+		{Label: label, Callback: fmt.Sprintf("act:likeback:chat:%d", latest)},
+	}}
+	platform, chatID := recipient.Platform, recipient.TelegramID
+	markNotified := func(*telegram.Message) {
+		if err := st.Repo().MarkLikesNotified(ctx, botID, toUserID); err != nil {
+			log.Printf("[dating] like notify mark %d: %v", toUserID, err)
+		}
+	}
+	if _, err := bc.SendInlineToPlatform(platform, chatID, text, buttons); err != nil {
+		// a flapping endpoint must not swallow the prompt: park it on the
+		// outbound retry queue and mark the likes only once it lands
+		kbd := engine.InlineKeyboardJSON(buttons)
+		send := func(c context.Context) (*telegram.Message, error) {
+			return bc.SendNowToPlatform(c, platform, chatID, text, kbd, 0)
+		}
+		enqueuePending("like_notify:"+platform+":"+strconv.FormatInt(chatID, 10), sendWithBudget(send), markNotified)
+		return
+	}
+	markNotified(nil)
+}
+
+// handleLikeBackAction completes the prompt: pay like_notify_chat_cost (free
+// for subscribers) and drop both users straight into a chat. The liker id
+// rides in the callback data, so an old prompt always returns to its own
+// liker; failures refund the coins.
+func handleLikeBackAction(bc *engine.BotContext, st *Store, action string) bool {
+	ctx := engineBG()
+	botID := botUUID(bc)
+	if denyIfBlocked(bc, st) {
+		return true
+	}
+	if denyIfDeactivated(bc, st, botID) {
+		return true
+	}
+
+	likerID := int64(0)
+	if i := strings.LastIndex(action, ":"); i >= 0 {
+		if v, err := strconv.ParseInt(action[i+1:], 10, 64); err == nil {
+			likerID = v
+		}
+	}
+	if likerID <= 0 {
+		n, latest, _, err := st.Repo().PendingLikeStats(ctx, botID, bc.UserID)
+		if err != nil || n == 0 || latest <= 0 {
+			bc.Reply("این اعلان قدیمی شده. دوباره از «💘 مرور پروفایل‌ها» سر بزن.")
+			return true
+		}
+		likerID = latest
+	}
+	likeBack := func(label string) bool {
+		bc.Reply(label)
+		return true
+	}
+
+	me, err := st.Profile(ctx, botID, bc.UserID)
+	if err != nil {
+		return likeBack("خطا. /start بزن.")
+	}
+	if me.Status == domain.DatingChatting {
+		return likeBack("الان توی یک چت هستی. اول اون چت رو تموم کن، بعد دوباره امتحان کن.")
+	}
+
+	cost := likeBackCost(bc, botID)
+	refund := func() {
+		if cost > 0 {
+			_, _ = st.Repo().AddCoins(ctx, botID, bc.UserID, cost)
+		}
+	}
+	if cost > 0 {
+		ok, err := st.Repo().SpendCoins(ctx, botID, bc.UserID, cost)
+		if err != nil || !ok {
+			return likeBack(fmt.Sprintf("💰 سکه کافی نیست! (چت با لایک‌کننده: %d سکه)\nاز بخش «💰 سکه» سکه بخر.", cost))
+		}
+	}
+
+	liker, err := st.Profile(ctx, botID, likerID)
+	if err != nil || liker.IsGhost || liker.DeactivatedAt != nil {
+		refund()
+		return likeBack("این پروفایل دیگه در دسترس نیست.")
+	}
+	if blocked, _ := st.IsBlocked(ctx, botID, bc.UserID, likerID); blocked {
+		refund()
+		return likeBack("امکان وصل شدن به این پروفایل نیست.")
+	}
+	ok, err := st.ConnectUsers(ctx, botID, bc.UserID, likerID)
+	if err != nil || !ok {
+		refund()
+		return likeBack("این نفر الان به کسی وصل شده. بعداً دوباره سر بزن.")
+	}
+	// record the reciprocal like so the card never reappears in the deck
+	_, _ = st.Repo().InsertLike(ctx, botID, bc.UserID, likerID, "like")
+
+	// the prompt is consumed — drop the message holding the stale button
+	if d, ok := bc.Sender.(engine.MessageDeleter); ok && bc.MsgID > 0 {
+		_ = d.Delete(ctx, bc.ChatID, bc.MsgID)
+	}
+	return notifyBrowseConnect(bc, st, likerID, "چت با لایک‌کننده 💬")
 }
 
 func browseDirectChat(bc *engine.BotContext, st *Store) bool {

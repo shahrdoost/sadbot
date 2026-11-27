@@ -580,6 +580,34 @@ func (bc *BotContext) SendKBDToPlatform(platform string, chatID int64, text stri
 	return bc.sendToPlatformFull(platform, chatID, text, raw, 0)
 }
 
+// InlineKeyboardJSON renders inline-button rows into a Bot API reply_markup so
+// callers that park a send for later delivery (retry queue) can rebuild the
+// exact keyboard without holding the rows around.
+func InlineKeyboardJSON(rows [][]InlineButton) json.RawMessage {
+	if len(rows) == 0 {
+		return nil
+	}
+	var kbd telegram.InlineKeyboardMarkup
+	for _, row := range rows {
+		var kRow []telegram.InlineKeyboardButton
+		for _, b := range row {
+			kRow = append(kRow, telegram.InlineKeyboardButton{Text: b.Label, CallbackData: b.Callback, URL: b.URL})
+		}
+		if len(kRow) > 0 {
+			kbd.InlineKeyboard = append(kbd.InlineKeyboard, kRow)
+		}
+	}
+	raw, _ := json.Marshal(kbd)
+	return raw
+}
+
+// SendInlineToPlatform sends text + an inline keyboard to a chat on a specific
+// platform. Same-platform targets short-circuit to Sender; the cross-platform
+// case goes through the router, so e.g. a like prompt reaches a Kat user.
+func (bc *BotContext) SendInlineToPlatform(platform string, chatID int64, text string, rows [][]InlineButton) (*telegram.Message, error) {
+	return bc.sendToPlatformFull(platform, chatID, text, InlineKeyboardJSON(rows), 0)
+}
+
 func (bc *BotContext) sendToPlatformFull(platform string, chatID int64, text string, kbd json.RawMessage, replyTo int64) (*telegram.Message, error) {
 	if platform == bc.Platform {
 		return bc.Sender.Send(context.Background(), chatID, text, kbd, replyTo)

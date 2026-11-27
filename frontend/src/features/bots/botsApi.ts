@@ -259,6 +259,32 @@ export interface BlockPair {
   created_at: string
 }
 
+export interface LikeRow {
+  from_user_id: number
+  from_name: string
+  from_telegram_id: number
+  from_platform: string
+  to_user_id: number
+  to_name: string
+  to_telegram_id: number
+  to_platform: string
+  kind: 'like' | 'super' | 'pass'
+  created_at: string
+}
+
+export interface TopLikedUser {
+  user_id: number
+  name: string
+  telegram_id: number
+  platform: string
+  gender?: string
+  age?: number
+  city?: string
+  likes_received: number
+  super_received: number
+  last_like_at: string
+}
+
 export interface ScanResult {
   scanned: number
   blocked: number
@@ -523,7 +549,7 @@ export interface AIDetail {
 export const sadbotApi = createApi({
   reducerPath: 'sadbotApi',
   baseQuery: baseQueryWithAuth,
-  tagTypes: ['Bot', 'BotUser', 'Event', 'Payment', 'Config', 'Admin', 'Finance', 'Stats', 'TgAccount', 'TgChat', 'Confession', 'Ticket', 'DatingUser', 'Broadcast', 'Discount', 'AdminOps', 'Chats', 'Channels', 'AI', 'Blocks', 'ContentSettings', 'ContentPosts'],
+  tagTypes: ['Bot', 'BotUser', 'Event', 'Payment', 'Config', 'Admin', 'Finance', 'Stats', 'TgAccount', 'TgChat', 'Confession', 'Ticket', 'DatingUser', 'Broadcast', 'Discount', 'AdminOps', 'Chats', 'Channels', 'AI', 'Blocks', 'Likes', 'ContentSettings', 'ContentPosts'],
   endpoints: (builder) => ({
     login: builder.mutation<{ access_token: string; admin: Admin }, { email: string; password: string }>({
       query: (body) => ({ url: '/auth/login', method: 'POST', body }),
@@ -863,6 +889,17 @@ export const sadbotApi = createApi({
       query: (botId) => `/bots/${botId}/admin/blocks`,
       providesTags: (_r, _e, botId) => [{ type: 'Blocks', id: botId }],
     }),
+    listLikes: builder.query<
+      { likes: LikeRow[]; total: number },
+      { botId: string; kind?: string; page?: number; size?: number }
+    >({
+      query: ({ botId, ...params }) => ({ url: `/bots/${botId}/admin/likes`, params }),
+      providesTags: (_r, _e, { botId }) => [{ type: 'Likes', botId }],
+    }),
+    listTopLiked: builder.query<{ users: TopLikedUser[]; total: number }, string>({
+      query: (botId) => `/bots/${botId}/admin/likes/top?limit=20`,
+      providesTags: (_r, _e, botId) => [{ type: 'Likes', botId }],
+    }),
 
     // --- coach template: per-user plans, revisions, history, quotas ---
     listCoachUsers: builder.query<
@@ -962,6 +999,8 @@ export const {
   useSetAIEnabledMutation,
   useScanTelegramBlocksMutation,
   useListBlockPairsQuery,
+  useListLikesQuery,
+  useListTopLikedQuery,
   useListCoachUsersQuery,
   useGetCoachUserQuery,
   useGrantCoachCreditsMutation,

@@ -52,6 +52,9 @@ var settingSpec = []SettingField{
 	{Key: "superlike_cost", Label: "هزینهٔ سوپرلایک (سکه)", Group: "browse", Kind: "int", Min: 0, Max: 100},
 	{Key: "superlike_daily_cap", Label: "سقف سوپرلایک روزانه", Group: "browse", Kind: "int", Min: 0, Max: 100},
 	{Key: "direct_chat_cost", Label: "هزینهٔ چت مستقیم (سکه)", Group: "browse", Kind: "int", Min: 0, Max: 100},
+	{Key: "like_notify_enabled", Label: "اعلان «یکی شمارو لایک کرد»", Group: "browse", Kind: "bool", Min: 0, Max: 1},
+	{Key: "like_notify_chat_cost", Label: "هزینهٔ چت با لایک‌کننده (سکه)", Group: "browse", Kind: "int", Min: 0, Max: 100},
+	{Key: "like_notify_gap_sec", Label: "حداقل فاصلهٔ اعلان لایک (ثانیه)", Group: "browse", Kind: "int", Min: 0, Max: 3600},
 
 	{Key: "confess_cost", Label: "هزینهٔ اعتراف ناشناس (سکه)", Group: "content", Kind: "int", Min: 0, Max: 100},
 	{Key: "ai_free_messages", Label: "پیام رایگان دستیار هوشمند", Group: "content", Kind: "int", Min: 0, Max: 500},

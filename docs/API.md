@@ -130,6 +130,8 @@
 | `PUT /bots/{botID}/admin/ai` | `bot:config` | فعال/غیرفعال AI |
 | `POST /bots/{botID}/admin/telegram-blocks/scan` | `bot:config` | اسکن بلاک |
 | `GET /bots/{botID}/admin/blocks` | `bot:read` | جفتهای بلاک |
+| `GET /bots/{botID}/admin/likes` | `bot:read` | فید لایک‌ها «کی به کی» — `kind` (`like`/`super`/`pass`، خالی = لایک+سوپرلایک)، `page`، `size` |
+| `GET /bots/{botID}/admin/likes/top` | `bot:read` | بیشترین لایک دریافتی (لیدربورد) — `limit` |
 
 ## اکانت تلگرامی (MTProto)
 

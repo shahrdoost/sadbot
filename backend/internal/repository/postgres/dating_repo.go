@@ -479,6 +479,34 @@ func (r *DatingRepo) CountSuperSince(ctx context.Context, botID uuid.UUID, fromU
 	return n, err
 }
 
+// PendingLikeStats reports the like notifications a recipient has not seen
+// yet: how many plain like rows are still unnotified, the newest sender, and
+// when the last prompt was sent (nil = never). Superlikes are excluded — they
+// have their own («someone superliked you») ping. The last timestamp is the
+// per-recipient throttle anchor.
+func (r *DatingRepo) PendingLikeStats(ctx context.Context, botID uuid.UUID, toUserID int64) (count int, latestFrom int64, lastNotifiedAt *time.Time, err error) {
+	err = r.db.QueryRow(ctx, `
+		SELECT count(*) FILTER (WHERE notified_at IS NULL AND kind = 'like'),
+		       COALESCE((array_agg(from_user_id ORDER BY created_at DESC)
+		                 FILTER (WHERE notified_at IS NULL AND kind = 'like'))[1], 0),
+		       max(notified_at)
+		FROM dating_likes
+		WHERE bot_id = $1 AND to_user_id = $2 AND kind IN ('like','super')`,
+		botID, toUserID).Scan(&count, &latestFrom, &lastNotifiedAt)
+	return count, latestFrom, lastNotifiedAt, err
+}
+
+// MarkLikesNotified flags every pending like/super of a recipient as
+// announced, so the next prompt only counts genuinely new likes.
+func (r *DatingRepo) MarkLikesNotified(ctx context.Context, botID uuid.UUID, toUserID int64) error {
+	_, err := r.db.Exec(ctx, `
+		UPDATE dating_likes SET notified_at = now()
+		WHERE bot_id = $1 AND to_user_id = $2
+		  AND kind IN ('like','super') AND notified_at IS NULL`,
+		botID, toUserID)
+	return err
+}
+
 // BrowseCandidates returns one complete, opposite-gender, never-reacted profile
 // (status joined; ghosts excluded — the deck shows real users only; blocks
 // respected both ways; most recently seen first).
@@ -760,6 +788,123 @@ func (r *DatingRepo) BlockPairs(ctx context.Context, botID uuid.UUID, limit int)
 			return nil, err
 		}
 		out = append(out, b)
+	}
+	return out, rows.Err()
+}
+
+// LikeRow is one browse reaction enriched with both sides' display names —
+// the panel's «who liked whom» feed.
+type LikeRow struct {
+	FromUserID     int64     `json:"from_user_id"`
+	FromName       string    `json:"from_name"`
+	FromTelegramID int64     `json:"from_telegram_id"`
+	FromPlatform   string    `json:"from_platform"`
+	ToUserID       int64     `json:"to_user_id"`
+	ToName         string    `json:"to_name"`
+	ToTelegramID   int64     `json:"to_telegram_id"`
+	ToPlatform     string    `json:"to_platform"`
+	Kind           string    `json:"kind"`
+	CreatedAt      time.Time `json:"created_at"`
+}
+
+// TopLikedRow is one profile ranked by received likes (the panel's «most
+// liked» leaderboard).
+type TopLikedRow struct {
+	UserID        int64     `json:"user_id"`
+	Name          string    `json:"name"`
+	TelegramID    int64     `json:"telegram_id"`
+	Platform      string    `json:"platform"`
+	Gender        *string   `json:"gender,omitempty"`
+	Age           *int      `json:"age,omitempty"`
+	City          *string   `json:"city,omitempty"`
+	LikesReceived int       `json:"likes_received"`
+	SuperReceived int       `json:"super_received"`
+	LastLikeAt    time.Time `json:"last_like_at"`
+}
+
+// LikeActivity pages through browse reactions. An empty kind means
+// like+super (passes are deck skips, not likes); pass can be requested
+// explicitly for forensics.
+func (r *DatingRepo) LikeActivity(ctx context.Context, botID uuid.UUID, kind string, page, size int) ([]LikeRow, int, error) {
+	if page < 1 {
+		page = 1
+	}
+	if size <= 0 || size > 100 {
+		size = 50
+	}
+	offset := (page - 1) * size
+	where := `l.bot_id = $1 AND l.kind IN ('like','super')`
+	args := []any{botID}
+	nextArg := 2
+	if kind == "like" || kind == "super" || kind == "pass" {
+		where = `l.bot_id = $1 AND l.kind = $2`
+		args = append(args, kind)
+		nextArg = 3
+	}
+	var total int
+	if err := r.db.QueryRow(ctx, `SELECT count(*) FROM dating_likes l WHERE `+where, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	args = append(args, size, offset)
+	rows, err := r.db.Query(ctx, fmt.Sprintf(`
+		SELECT l.from_user_id, COALESCE(pf.name, uf.first_name, '#' || l.from_user_id),
+		       uf.telegram_id, uf.platform,
+		       l.to_user_id, COALESCE(pt.name, ut.first_name, '#' || l.to_user_id),
+		       ut.telegram_id, ut.platform,
+		       l.kind, l.created_at
+		FROM dating_likes l
+		LEFT JOIN dating_profiles pf ON pf.bot_id = l.bot_id AND pf.user_id = l.from_user_id
+		LEFT JOIN dating_profiles pt ON pt.bot_id = l.bot_id AND pt.user_id = l.to_user_id
+		LEFT JOIN bot_end_users uf ON uf.bot_id = l.bot_id AND uf.id = l.from_user_id
+		LEFT JOIN bot_end_users ut ON ut.bot_id = l.bot_id AND ut.id = l.to_user_id
+		WHERE `+where+`
+		ORDER BY l.created_at DESC
+		LIMIT $%d OFFSET $%d`, nextArg, nextArg+1), args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	out := []LikeRow{}
+	for rows.Next() {
+		var l LikeRow
+		if err := rows.Scan(&l.FromUserID, &l.FromName, &l.FromTelegramID, &l.FromPlatform,
+			&l.ToUserID, &l.ToName, &l.ToTelegramID, &l.ToPlatform,
+			&l.Kind, &l.CreatedAt); err != nil {
+			return nil, 0, err
+		}
+		out = append(out, l)
+	}
+	return out, total, rows.Err()
+}
+
+// TopLiked ranks profiles by how many likes/superlikes they received.
+func (r *DatingRepo) TopLiked(ctx context.Context, botID uuid.UUID, limit int) ([]TopLikedRow, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	rows, err := r.db.Query(ctx, `
+		SELECT l.to_user_id, COALESCE(p.name, u.first_name, '#' || l.to_user_id),
+		       u.telegram_id, u.platform, p.gender, p.age, p.city,
+		       count(*), count(*) FILTER (WHERE l.kind = 'super'), max(l.created_at)
+		FROM dating_likes l
+		JOIN bot_end_users u ON u.bot_id = l.bot_id AND u.id = l.to_user_id
+		LEFT JOIN dating_profiles p ON p.bot_id = l.bot_id AND p.user_id = l.to_user_id
+		WHERE l.bot_id = $1 AND l.kind IN ('like','super')
+		GROUP BY l.to_user_id, p.name, u.first_name, u.telegram_id, u.platform, p.gender, p.age, p.city
+		ORDER BY count(*) DESC, max(l.created_at) DESC
+		LIMIT $2`, botID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []TopLikedRow{}
+	for rows.Next() {
+		var t TopLikedRow
+		if err := rows.Scan(&t.UserID, &t.Name, &t.TelegramID, &t.Platform,
+			&t.Gender, &t.Age, &t.City, &t.LikesReceived, &t.SuperReceived, &t.LastLikeAt); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
 	}
 	return out, rows.Err()
 }

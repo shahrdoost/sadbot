@@ -366,3 +366,35 @@ func (h *AdminOpsHandler) BlockPairs(w http.ResponseWriter, r *http.Request) {
 	}
 	respond.JSON(w, http.StatusOK, map[string]any{"blocks": rows, "total": len(rows)})
 }
+
+// Likes lists browse reactions (who liked whom), newest first.
+func (h *AdminOpsHandler) Likes(w http.ResponseWriter, r *http.Request) {
+	botID, ok := modBotID(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	page, _ := strconv.Atoi(q.Get("page"))
+	size, _ := strconv.Atoi(q.Get("size"))
+	rows, total, err := h.svc.Likes(r.Context(), botID, q.Get("kind"), page, size)
+	if err != nil {
+		respond.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	respond.JSON(w, http.StatusOK, map[string]any{"likes": rows, "total": total})
+}
+
+// TopLiked lists the profiles with the most received likes.
+func (h *AdminOpsHandler) TopLiked(w http.ResponseWriter, r *http.Request) {
+	botID, ok := modBotID(w, r)
+	if !ok {
+		return
+	}
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	rows, err := h.svc.TopLiked(r.Context(), botID, limit)
+	if err != nil {
+		respond.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	respond.JSON(w, http.StatusOK, map[string]any{"users": rows, "total": len(rows)})
+}

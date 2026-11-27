@@ -339,6 +339,7 @@ type browseEnv struct {
 	users  engine.UserStore
 	sendA  *fakeSender
 	sendB  *fakeSender
+	sendC  *fakeSender
 	mod    *postgres.ModerationRepo
 	prices map[string]any
 	// platform per sender; defaults to "telegram", cross-platform tests set kat.
@@ -382,7 +383,7 @@ func newBrowseEnv(t *testing.T) *browseEnv {
 	registry.Register(&Template{})
 	users := runtime.NewUserStoreAdapter(userRepo)
 	mod := postgres.NewModerationRepo(pool)
-	env := &browseEnv{botID: bot.ID, store: store, users: users, sendA: &fakeSender{}, sendB: &fakeSender{}, mod: mod, prices: map[string]any{}, platA: "telegram", platB: "telegram"}
+	env := &browseEnv{botID: bot.ID, store: store, users: users, sendA: &fakeSender{}, sendB: &fakeSender{}, sendC: &fakeSender{}, mod: mod, prices: map[string]any{}, platA: "telegram", platB: "telegram"}
 	// real event store (not the in-memory stub) so surveillance tests can read
 	// the chat-scene messages back out of the database
 	adminEv := runtime.NewEventStoreAdapter(postgres.NewEventRepo(pool))
@@ -407,18 +408,24 @@ func newBrowseEnv(t *testing.T) *browseEnv {
 }
 
 func (e *browseEnv) tid(sender *fakeSender) int64 {
-	if sender == e.sendA {
+	switch sender {
+	case e.sendA:
 		return 111
+	case e.sendB:
+		return 222
 	}
-	return 222
+	return 333
 }
 
 // plat returns the platform the given sender's user lives on.
 func (e *browseEnv) plat(sender *fakeSender) string {
-	if sender == e.sendA {
+	switch sender {
+	case e.sendA:
 		return e.platA
+	case e.sendB:
+		return e.platB
 	}
-	return e.platB
+	return "telegram"
 }
 
 func (e *browseEnv) feed(t *testing.T, sender *fakeSender, text string) {
