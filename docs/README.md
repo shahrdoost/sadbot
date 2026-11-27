@@ -7,7 +7,7 @@
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | معماری کلی: لایه‌های backend، موتور config-driven، ران‌تایم تلگرام، فرانت‌اند |
 | [DATABASE.md](./DATABASE.md) | اسکیمای کامل Postgres — جدول‌ها، ایندکس‌ها، قواعد |
 | [API.md](./API.md) | مرجع REST API + ماتریس دسترسی (RBAC) |
-| [DATING_TEMPLATE.md](./DATING_TEMPLATE.md) | تمپلیت دوستیابی — پورت کامل kpkchat: چت، مرور، اقتصاد سکه، state machine، مچر |
+| [DATING_TEMPLATE.md](./DATING_TEMPLATE.md) | تمپلیت دوستیابی — پورت کامل kpkchat: چت، مرور، اعلان بی‌نام لایک + چت با لایک‌کننده، اقتصاد سکه، state machine، مچر |
 | [CONTENT_TEMPLATE.md](./CONTENT_TEMPLATE.md) | تمپلیت محتوا — پورت sadcontent: جمع‌آوری از فولدر تلگرام، AI، رندر کارت، انتشار در کانال |
 | [GAME_TEMPLATES.md](./GAME_TEMPLATES.md) | تمام تمپلیت‌های بازی: بومبلند، سنگ‌کاغذ‌قیچی، فراوانی، لینک‌ساز، کی منو دیده، چت ناشناس، تپ‌کلیک، فال |
 | [COACH_TEMPLATE.md](./COACH_TEMPLATE.md) | تمپلیت مربی هوشمند — مرجع کامل: ساختار کد، ماشین حالت، منوها، چندنفره (افراد)، تحلیل PDF/عکس، تولید برنامه، تصاویر حرکات، سهمیه/پرداخت، پنل کاربران (شامل کارت افراد)، متن‌های قابل ویرایش |

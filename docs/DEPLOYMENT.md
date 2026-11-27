@@ -102,6 +102,8 @@ cd /opt/sadbot && bash deploy/deploy.sh
 
 باینری `cmd/migrate` داخل ایمیج backend هست و در `entrypoint.sh` قبل از استارت اپ اجرا می‌شود (`RUN_MIGRATIONS=1`). اولین بوت: ساخت جدول‌ها + seed superadmin از env.
 
+آخرین مایگریشن اعمال‌شده در production: `0019_like_notify` (۲۰۲۶-۱۱-۲۷ — ستون `dating_likes.notified_at` برای اعلان بی‌نام لایک؛ اعمال خودکار در بوت).
+
 ### راستی‌آزمایی بعد از deploy
 
 ```bash
@@ -113,7 +115,7 @@ cd /opt/sadbot && bash deploy/deploy.sh
 
 **بات‌ها بعد از deploy** (از ۲۰۲۶-۱۰-۱۸): دیگر استارت دستی لازم نیست — `StopAll` هنگام shutdown فقط context را کنسل میکند و `status` دیتابیس را دست نمیزند؛ پس بوت بعدی `StartRunningBots` همهٔ بات‌های `running` را خودش بالا میآورد. اگر بعد از deploy باتی مرده بود: `docker logs sadbot-backend | grep runtime` و `SELECT telegram_username, status FROM bots;` را چک کنید؛ در صورت نیاز `UPDATE bots SET status='running'` + ری‌استارت backend.
 
-**بات‌های فعال در production** (۲۰۲۶-۱۰-۲۵؛ وضعیت @ashnadbot ۲۰۲۶-۱۱-۱۳؛ مربی هوشمند ۲۰۲۶-۱۱-۲۶):
+**بات‌های فعال در production** (۲۰۲۶-۱۰-۲۵؛ وضعیت @ashnadbot ۲۰۲۶-۱۱-۱۳؛ اعلان لایک ۲۰۲۶-۱۱-۲۷؛ مربی هوشمند ۲۰۲۶-۱۱-۲۶):
 
 | بات | یوزرنیم | قالب |
 |---|---|---|
