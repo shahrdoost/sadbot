@@ -3,6 +3,7 @@ import {
   useGetCoachUserQuery,
   useGrantCoachCreditsMutation,
   useListCoachUsersQuery,
+  type CoachMember,
   type CoachPlanEntry,
   type CoachProfile,
   type CoachUserSummary,
@@ -124,6 +125,11 @@ function CoachUserRow({ u, onOpen }: { u: CoachUserSummary; onOpen: () => void }
         ) : (
           <span className="text-amber-600 dark:text-amber-400">ناقص</span>
         )}
+        {u.member_count > 1 && (
+          <div className="text-xs text-brand-600 dark:text-brand-400">
+            👥 {toFaDigits(u.member_count)} نفر{u.active_member ? ` · ${u.active_member} فعال` : ''}
+          </div>
+        )}
       </td>
       <td className="px-4 py-2">{toFaDigits(u.plan_count)}</td>
       <td className="px-4 py-2">{toFaDigits(u.revision_count)}</td>
@@ -167,6 +173,110 @@ function CollapsiblePlan({ title, text, meta }: { title: string; text: string; m
         {text || '—'}
       </pre>
     </details>
+  )
+}
+
+function memberStatusLabel(m: CoachMember): string {
+  if (m.status === 'plan') return '✅ برنامه دارد'
+  if (m.status === 'ready') return '📝 پروفایل کامل، بدون برنامه'
+  return '🕐 پروفایل ناقص'
+}
+
+// CoachMembersCard lists every person the user manages. Each row opens to that
+// person's profile, plan and history, so the panel mirrors the bot's
+// «👥 افراد» screen instead of only showing the active member.
+function CoachMembersCard({ members }: { members: CoachMember[] }) {
+  if (members.length <= 1) return null
+  return (
+    <div className="card p-4 space-y-2">
+      <div className="text-sm font-semibold">
+        👥 افراد تحت مدیریت ({toFaDigits(members.length)})
+      </div>
+      {members.map((m) => (
+        <details key={m.id} className="rounded-lg border border-slate-200 dark:border-slate-700 p-3">
+          <summary className="cursor-pointer text-sm font-semibold flex flex-wrap items-center gap-2">
+            <span>{m.active ? '✅' : '👤'} {m.name || '—'}</span>
+            {m.active && (
+              <span className="text-xs rounded-full bg-brand-100 dark:bg-brand-900 text-brand-700 dark:text-brand-300 px-2 py-0.5">
+                فعال
+              </span>
+            )}
+            <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{memberStatusLabel(m)}</span>
+            <span className="text-xs font-normal text-slate-400">
+              {toFaDigits(m.plan_count)} برنامه · {toFaDigits(m.revision_count)} اصلاح
+              {m.last_plan_at ? ` · آخرین: ${formatDateFa(m.last_plan_at)}` : ''}
+            </span>
+          </summary>
+
+          <div className="mt-3 space-y-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-sm">
+              {profileFields.map((f) => (
+                <div key={f.key} className="rounded-lg bg-slate-50 dark:bg-slate-800 p-2">
+                  <div className="text-xs text-slate-400">{f.label}</div>
+                  <div className="text-slate-700 dark:text-slate-200">
+                    {profileValue(m.profile, f.key)}{' '}
+                    {m.profile?.[f.key] != null && f.suffix
+                      ? <span className="text-xs text-slate-400">{f.suffix}</span>
+                      : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="text-xs text-slate-500 dark:text-slate-400">
+              اصلاحات این برنامه: {toFaDigits(m.revisions_used)} از {toFaDigits(m.revision_limit)}
+              {' · '}فایل‌های تحلیل‌شده: {toFaDigits(m.prev_program_count)}
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">📋 برنامهٔ فعلی</div>
+              {m.current_plan ? (
+                <CollapsiblePlan title="متن برنامه" text={m.current_plan} />
+              ) : (
+                <div className="text-sm text-slate-400">هنوز برنامه‌ای ساخته نشده.</div>
+              )}
+            </div>
+
+            {m.previous_programs.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  🗂 برنامه‌های قبلی ({toFaDigits(m.previous_programs.length)})
+                </div>
+                {m.previous_programs.map((p, i) => (
+                  <CollapsiblePlan
+                    key={i}
+                    title={p.name || `فایل ${toFaDigits(i + 1)}`}
+                    meta={p.at ? <span className="ms-2 text-xs text-slate-400">{formatDateFa(p.at)}</span> : null}
+                    text={p.summary}
+                  />
+                ))}
+              </div>
+            )}
+
+            {m.plan_history.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  🕘 تاریخچهٔ برنامه‌ها ({toFaDigits(m.plan_history.length)})
+                </div>
+                {m.plan_history.map((e, i) => (
+                  <CollapsiblePlan
+                    key={i}
+                    title={planKindLabel(e.kind)}
+                    meta={
+                      <span className="ms-2 text-xs text-slate-400">
+                        {e.at ? formatDateFa(e.at) : ''}
+                        {e.note ? ` — ${e.note}` : ''}
+                      </span>
+                    }
+                    text={e.plan}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </details>
+      ))}
+    </div>
   )
 }
 
@@ -214,6 +324,8 @@ function CoachUserDrawer({ botId, userId, onClose }: { botId: string; userId: nu
                 {d.step && <span>مرحله: {d.step}</span>}
               </div>
             </div>
+
+            <CoachMembersCard members={d.members ?? []} />
 
             <div className="card p-4 space-y-2">
               <div className="text-sm font-semibold">📝 پروفایل</div>

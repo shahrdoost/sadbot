@@ -368,6 +368,25 @@ export interface CoachProgramEntry {
   summary: string
 }
 
+export interface CoachMember {
+  id: string
+  name: string
+  active: boolean
+  status: 'plan' | 'ready' | 'empty'
+  profile: CoachProfile
+  has_plan: boolean
+  current_plan?: string
+  plan_history: CoachPlanEntry[]
+  previous_programs: CoachProgramEntry[]
+  plan_count: number
+  revision_count: number
+  revisions_used: number
+  revision_limit: number
+  prev_program_count: number
+  last_plan_at?: string
+  last_plan_kind?: string
+}
+
 export interface CoachUserSummary {
   user_id: number
   telegram_id: number
@@ -392,12 +411,15 @@ export interface CoachUserSummary {
   prev_program_count: number
   last_plan_at?: string
   last_plan_kind?: string
+  member_count: number
+  active_member?: string
 }
 
 export interface CoachUserDetail extends CoachUserSummary {
   current_plan: string
   plan_history: CoachPlanEntry[]
   previous_programs: CoachProgramEntry[]
+  members: CoachMember[]
   payments: Array<{
     id: string
     amount_rials: number
