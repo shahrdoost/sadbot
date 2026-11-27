@@ -1017,10 +1017,61 @@ func TestAttachProxyLinks(t *testing.T) {
 		}
 	})
 
-	t.Run("no urls unchanged", func(t *testing.T) {
+	t.Run("real block builds a link without source urls", func(t *testing.T) {
+		out := attachProxyLinks("Server: 1.2.3.4\nPort: 443\nSecret: EERighJJvXrFGRMCIMjdCQ", nil)
+		if strings.Contains(out, "Server:") || strings.Contains(out, "Secret:") {
+			t.Errorf("config block must not survive: %q", out)
+		}
+		if !strings.Contains(out, "[🔒 اتصال مستقیم به پروکسی — روی همین دکمه بزن](https://t.me/proxy?server=1.2.3.4&port=443&secret=EERighJJvXrFGRMCIMjdCQ)") {
+			t.Errorf("built link missing: %q", out)
+		}
+	})
+
+	t.Run("broken block without urls is dropped", func(t *testing.T) {
 		in := "Server: Unknown\nPort: 443\nSecret: EERighJJvXrFGRMCIMjdCQ"
-		if out := attachProxyLinks(in, nil); out != in {
-			t.Errorf("got %q", out)
+		if out := attachProxyLinks(in, nil); strings.TrimSpace(out) != "" {
+			t.Errorf("dead config must be removed, got %q", out)
+		}
+	})
+
+	t.Run("empty server block replaced and instructions stripped", func(t *testing.T) {
+		in := "🔒 پروکسی MTProto\n\nServer:\nPort: 443\nSecret: eeec15a78c3842e866c302c8526175a68c7975672d6c696e6b2e7275\n\n" +
+			"📡 کپی کن و در تلگرام اضافه کن: Settings → Data and Storage → Proxy → Add Proxy → MTProto\n\n" +
+			"برای کانفیگ‌های بیشتر فالو کن: @mr_vpn_here"
+		out := attachProxyLinks(in, []string{u1})
+		for _, bad := range []string{"Server:", "Port: 443", "Secret:", "Settings", "Data and Storage", "Add Proxy", "کپی کن"} {
+			if strings.Contains(out, bad) {
+				t.Errorf("still contains %q in %q", bad, out)
+			}
+		}
+		if !strings.Contains(out, "[🔒 اتصال مستقیم به پروکسی — روی همین دکمه بزن]("+u1+")") {
+			t.Errorf("connect link missing: %q", out)
+		}
+		if !strings.Contains(out, "@mr_vpn_here") {
+			t.Errorf("surrounding text lost: %q", out)
+		}
+	})
+
+	t.Run("invalid source urls are filtered", func(t *testing.T) {
+		dead := []string{
+			"https://t.me/proxy?server=&port=443&secret=dd00",
+			"https://t.me/proxy?server=Unknown&port=443&secret=dd00",
+			"https://t.me/proxy?server=1.2.3.4&port=443",
+		}
+		out := attachProxyLinks("پروکسی جدید.", append(dead, u1))
+		if strings.Contains(out, "server=&") || strings.Contains(out, "Unknown") {
+			t.Errorf("dead link survived: %q", out)
+		}
+		if !strings.Contains(out, "("+u1+")") || strings.Count(out, "t.me/proxy") != 1 {
+			t.Errorf("only the valid link must ship: %q", out)
+		}
+	})
+
+	t.Run("port+secret block without host is dropped", func(t *testing.T) {
+		in := "📡 پروکسی MTProto\n\nPort: 443\nSecret: eeec15a78c3842e866c302c8526175a68c7975672d6c696e6b2e7275"
+		out := attachProxyLinks(in, nil)
+		if strings.Contains(out, "Port:") || strings.Contains(out, "Secret:") {
+			t.Errorf("dead block survived: %q", out)
 		}
 	})
 
@@ -1030,6 +1081,27 @@ func TestAttachProxyLinks(t *testing.T) {
 			t.Errorf("link not appended: %q", out)
 		}
 	})
+}
+
+func TestSplitProxyLinks(t *testing.T) {
+	u := "https://t.me/proxy?server=1.2.3.4&port=443&secret=dd00"
+	in := "🔒 پروکسی MTProto\n\n[🔒 اتصال مستقیم به پروکسی — روی همین دکمه بزن](" + u + ")\n\n@mr_vpn_here ✅ آپدیت‌های روز را دنبال کنید"
+	out, links := SplitProxyLinks(in)
+	if len(links) != 1 || links[0].URL != u || links[0].Label != "🔒 اتصال مستقیم به پروکسی — روی همین دکمه بزن" {
+		t.Fatalf("links = %+v", links)
+	}
+	if strings.Contains(out, "t.me/proxy") || strings.Contains(out, "[") {
+		t.Fatalf("markdown link must leave the text: %q", out)
+	}
+	if !strings.Contains(out, "🔒 پروکسی MTProto") || !strings.Contains(out, "@mr_vpn_here") {
+		t.Fatalf("surrounding text lost: %q", out)
+	}
+
+	// a dead link must stay out of the buttons too
+	dead := "[🔒 اتصال](https://t.me/proxy?server=&port=443&secret=dd00)"
+	if _, got := SplitProxyLinks(dead); len(got) != 0 {
+		t.Fatalf("dead link became a button: %+v", got)
+	}
 }
 
 func TestCollectorTextOnlyInjectsProxyLinks(t *testing.T) {
@@ -1058,7 +1130,7 @@ func TestCollectorTextOnlyInjectsProxyLinks(t *testing.T) {
 		Text: "Server: Unknown\nPort: 7443\nSecret: AAAAAAAAAAAAAAAAAAAAABQ=",
 		ProxyURLs: []string{
 			"https://t.me/proxy?server=1.2.3.4&port=443&secret=dd00",
-			"https://t.me/webproxy?server=zov.example&secret=ee11",
+			"https://t.me/webproxy?server=zov.example&port=443&secret=ee11",
 		},
 	}}
 	c.Tick(context.Background())
@@ -1071,7 +1143,7 @@ func TestCollectorTextOnlyInjectsProxyLinks(t *testing.T) {
 		t.Errorf("dead block must be replaced: %q", cap)
 	}
 	if !strings.Contains(cap, "[🔒 اتصال به پروکسی ۱](https://t.me/proxy?server=1.2.3.4&port=443&secret=dd00)") ||
-		!strings.Contains(cap, "[🔒 اتصال به پروکسی ۲](https://t.me/webproxy?server=zov.example&secret=ee11)") {
+		!strings.Contains(cap, "[🔒 اتصال به پروکسی ۲](https://t.me/webproxy?server=zov.example&port=443&secret=ee11)") {
 		t.Errorf("connect links missing: %q", cap)
 	}
 	if len(store.posts) != 1 || store.posts[0].Status != domain.ContentStatusPublished {

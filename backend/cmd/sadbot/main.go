@@ -341,8 +341,11 @@ func main() {
 		if !ok {
 			return errors.New("bot not running")
 		}
+		// proxy connect links render as inline URL buttons, never as a text
+		// line the user has to copy («روی همین دکمه بزن»)
+		caption, markup := proxyButtonMarkup(caption)
 		if len(photos) == 0 {
-			_, err := client.SendMessage(c, telegram.SendMessagePayload{ChatID: channel, Text: caption})
+			_, err := client.SendMessage(c, telegram.SendMessagePayload{ChatID: channel, Text: caption, ReplyMarkup: markup})
 			return err
 		}
 		for i, png := range photos {
@@ -350,7 +353,7 @@ func main() {
 				time.Sleep(time.Second) // pacing between card uploads
 			}
 			name := filenameBase + ".png"
-			if _, err := client.SendPhotoUpload(c, channel, name, png, caption); err != nil {
+			if _, err := client.SendPhotoUpload(c, channel, name, png, caption, markup); err != nil {
 				return err
 			}
 		}
@@ -642,4 +645,22 @@ func retentionLoop(ctx context.Context, events *postgres.EventRepo, retentionDay
 			purge()
 		}
 	}
+}
+
+// proxyButtonMarkup moves proxy connect links out of the caption and into an
+// inline URL keyboard, so the post has a real one-tap button.
+func proxyButtonMarkup(caption string) (string, json.RawMessage) {
+	text, links := contentpkg.SplitProxyLinks(caption)
+	if len(links) == 0 {
+		return text, nil
+	}
+	rows := make([][]telegram.InlineKeyboardButton, 0, len(links))
+	for _, l := range links {
+		rows = append(rows, []telegram.InlineKeyboardButton{{Text: l.Label, URL: l.URL}})
+	}
+	raw, err := json.Marshal(telegram.InlineKeyboardMarkup{InlineKeyboard: rows})
+	if err != nil {
+		return caption, nil
+	}
+	return text, raw
 }

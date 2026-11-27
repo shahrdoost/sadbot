@@ -270,13 +270,18 @@ func (c *Client) SendMediaGroup(ctx context.Context, p SendMediaGroupPayload) ([
 }
 
 // SendPhotoUpload uploads a local image (multipart) with a caption — used by
-// the content template to post rendered PNG cards to a channel.
-func (c *Client) SendPhotoUpload(ctx context.Context, chatID any, filename string, image []byte, caption string) (*Message, error) {
+// the content template to post rendered PNG cards to a channel. An optional
+// reply markup is passed through so proxy posts carry a real connect button
+// instead of a text link.
+func (c *Client) SendPhotoUpload(ctx context.Context, chatID any, filename string, image []byte, caption string, markup ...json.RawMessage) (*Message, error) {
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
 	_ = mw.WriteField("chat_id", fmt.Sprint(chatID))
 	if caption != "" {
 		_ = mw.WriteField("caption", caption)
+	}
+	if len(markup) > 0 && len(markup[0]) > 0 {
+		_ = mw.WriteField("reply_markup", string(markup[0]))
 	}
 	fw, err := mw.CreateFormFile("photo", filename)
 	if err != nil {

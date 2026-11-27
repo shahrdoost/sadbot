@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 from pydantic import BaseModel
-from telethon import errors
+from telethon import Button, errors
 from telethon.tl.types import MessageEntityPre, MessageEntityTextUrl
 
 from . import store
@@ -48,14 +48,33 @@ def _utf16_len(s: str) -> int:
 
 
 # MTProto proxy blocks ("Server: x / Port: 1 / Secret: abc") → one tappable
-# tg://proxy link. Telegram clients open the connect dialog straight from it,
+# proxy link. Telegram clients open the connect dialog straight from it,
 # while pasted Server/Port/Secret text needs manual entry.
-# ^\W* tolerates emoji/bullet prefixes ("🖥 سرور: …").
-_PROXY_HOST_RE = re.compile(r"^\W*(?:server|host|سرور|هاست)\s*[:：]\s*(\S+)\s*$", re.I)
-_PROXY_PORT_RE = re.compile(r"^\W*(?:port|پورت)\s*[:：]\s*(\d{1,5})\s*$", re.I)
-_PROXY_SECRET_RE = re.compile(r"^\W*(?:secret|سکرت|رمز)\s*[:：]\s*([0-9A-Za-z+/_=-]{8,})\s*$", re.I)
-# line telling the user to paste the secret by hand — obsolete once we link it
-_PROXY_INSTR_RE = re.compile(r"در تنظیمات پروکسی تلگرام وارد کنید", re.I)
+# ^\W* tolerates emoji/bullet prefixes ("🖥 سرور: …"). The host value is
+# optional: sources often ship a broken "Server:" line and put the real
+# endpoint on a URL button — that dead block must be dropped, not published.
+_PROXY_HOST_RE = re.compile(
+    r"^\W*(?:server|host|سرور|هاست|آدرس\s*سرور|آی\s*پی|آیپی)"
+    r"(?:\s*(?:ip|address|آدرس))?\s*[:：]\s*(\S*)\s*$",
+    re.I,
+)
+_PROXY_PORT_RE = re.compile(r"^\W*(?:port|پورت)\s*[:：]\s*([0-9۰-۹٠-٩]{1,5})\s*$", re.I)
+_PROXY_SECRET_RE = re.compile(
+    r"^\W*(?:secret|سکرت|رمز|کلید)\s*[:：]\s*([0-9A-Za-z+/_=-]{8,})\s*$", re.I
+)
+# lines telling the user to paste the secret/settings by hand — obsolete once the
+# post carries a one-tap link. Persian + English families.
+_PROXY_INSTR_RES = [
+    re.compile(r"در\s+تنظیمات\s+پروکسی", re.I),
+    re.compile(r"تنظیمات\s+پروکسی\s*تلگرام", re.I),
+    re.compile(r"(?:settings|تنظیمات)\s*(?:→|->|>|/)\s*(?:data\s+and\s+storage|داده)", re.I),
+    re.compile(r"\bdata\s+and\s+storage\b", re.I),
+    re.compile(r"\badd\s+proxy\b", re.I),
+    re.compile(r"(?:کپی|copy)\s*(?:کن|کنید|کنین)?.*(?:تلگرام|telegram|پروکسی|proxy|پست)", re.I),
+    re.compile(r"(?:سکرت|secret|رمز)\s*(?:را|رو)?\s*(?:کپی|وارد|enter|paste)", re.I),
+    re.compile(r"(?:وارد|enter|paste)\s*(?:کن|کنید|کنین)?.*(?:سکرت|secret)", re.I),
+    re.compile(r"(?:این|همین)\s+(?:سکرت|secret)\s+را?.*(?:وارد|enter|paste)", re.I),
+]
 
 # any tappable proxy deep-link already present in the text (collector-injected
 # or source-carried); a bare t.me/proxy resolves to the @proxy profile
@@ -64,64 +83,147 @@ _PROXY_LINK_ANY_RE = re.compile(r"(?:https?://t\.me/|tg://)(?:proxy|webproxy|soc
 _PROXY_LABEL = "🔒 اتصال مستقیم به پروکسی — روی همین دکمه بزن"
 
 
+def _proxy_instr(line: str) -> bool:
+    return any(re.search(line) for re in _PROXY_INSTR_RES)
+
+
+def _ascii_digits(s: str) -> str:
+    out = []
+    for ch in s:
+        if "۰" <= ch <= "۹":
+            out.append(str(ord(ch) - ord("۰")))
+        elif "٠" <= ch <= "٩":
+            out.append(str(ord(ch) - ord("٠")))
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def _valid_proxy_url(raw: str) -> bool:
+    """Only real, connectable t.me/tg proxy links (non-empty real server)."""
+    from urllib.parse import parse_qs, urlparse
+
+    try:
+        u = urlparse(raw.strip())
+    except ValueError:
+        return False
+    if u.scheme in ("http", "https"):
+        if (u.hostname or "").lower() not in ("t.me", "telegram.me", "telegram.dog"):
+            return False
+        kind = (u.path or "").strip("/").lower()
+        if kind not in ("proxy", "webproxy", "socks"):
+            return False
+    elif u.scheme == "tg":
+        kind = (u.netloc or "").lower()
+        if kind not in ("proxy", "webproxy", "socks"):
+            return False
+    else:
+        return False
+    q = parse_qs(u.query)
+    server = (q.get("server") or [""])[0]
+    port = _ascii_digits((q.get("port") or [""])[0])
+    secret = (q.get("secret") or [""])[0]
+    return (
+        _hostish(server)
+        and port.isdigit()
+        and 1 <= int(port) <= 65535
+        and (kind == "socks" or bool(secret.strip()))
+    )
+
+
 def _proxy_links(text: str) -> str:
     """Rewrite every Server/Port/Secret block into a tg://proxy markdown link.
 
     Runs before _copyable so the block's fields never survive as plain text to
-    be copied by hand. Text already carrying a proxy link is left alone, and an
-    unusable host (placeholder like "Unknown") stays plain — a link without a
-    real server is dead weight (parameterless t.me/proxy opens @proxy).
+    be copied by hand. An unusable host (placeholder like "Unknown" or a
+    missing value) is removed completely — publishing a half-filled block is
+    the config error users hit. If the text already carries a connect link, the
+    block is still dropped (the link is the real endpoint).
     """
-    if not text or _PROXY_LINK_ANY_RE.search(text):
+    if not text:
         return text
+    has_link = bool(_PROXY_LINK_ANY_RE.search(text))
     lines = text.split("\n")
     out: list[str] = []
     used = False
     i = 0
     while i < len(lines):
-        server = _PROXY_HOST_RE.match(lines[i])
-        if not server:
+        first = lines[i].replace("*", "").replace("`", "")
+        if not (_PROXY_HOST_RE.match(first) or _PROXY_PORT_RE.match(first)):
             out.append(lines[i])
             i += 1
             continue
-        j, port, secret = i + 1, None, None
+        j, server, port, secret = i, None, None, None
         # fields may be separated by blank lines or an emoji bullet
         while j < len(lines) and j <= i + 6:
-            ln = lines[j].split("•")[-1]
+            ln = lines[j].split("•")[-1].replace("*", "").replace("`", "")
+            if ln.strip() == "":
+                j += 1
+                continue
+            m_host = _PROXY_HOST_RE.match(ln)
             m_port = _PROXY_PORT_RE.match(ln)
             m_sec = _PROXY_SECRET_RE.match(ln)
-            if m_port and not port:
-                port = m_port.group(1)
+            if m_host and server is None:
+                server = m_host.group(1)
+            elif m_port and not port:
+                port = _ascii_digits(m_port.group(1))
             elif m_sec and not secret:
                 secret = m_sec.group(1)
-            elif lines[j].strip() == "":
-                pass
             else:
                 break
             j += 1
-            if port and secret:
-                break
-        # "http://host/path" or "host/path" — MTProto connects to the bare host
-        host = re.sub(r"^[a-z][a-z0-9+.-]*://", "", server.group(1), flags=re.I)
-        host = host.split("/")[0].split("?")[0]
-        if port and secret and _hostish(host):
-            out.append(f"[{_PROXY_LABEL}](https://t.me/proxy?server={host}&port={port}&secret={secret})")
-            used = True
-            i = j
+        if not port or not secret:
+            out.append(lines[i])
+            i += 1
             continue
-        out.append(lines[i])
-        i += 1
+        # "http://host/path" or "host/path" — MTProto connects to the bare host
+        host = re.sub(r"^[a-z][a-z0-9+.-]*://", "", server or "", flags=re.I)
+        host = host.split("/")[0].split("?")[0]
+        used = True
+        if not has_link and _hostish(host):
+            out.append(f"[{_PROXY_LABEL}](https://t.me/proxy?server={host}&port={port}&secret={secret})")
+        # otherwise drop the dead/duplicate block outright: no Server: leak
+        i = j
     if used:
-        out = [ln for ln in out if not _PROXY_INSTR_RE.search(ln)]
+        out = [ln for ln in out if not _proxy_instr(ln)]
+        while out and out[-1].strip() == "":
+            out.pop()
+        return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
     return "\n".join(out)
 
 
 def _hostish(host: str) -> bool:
     """Reject obvious placeholders ("Unknown", "ناشناخته") that can't connect."""
     return (
-        re.fullmatch(r"[A-Za-z0-9._-]+", host) is not None
+        re.fullmatch(r"[A-Za-z0-9._:-]+", host) is not None
         and host.strip("._-").lower() not in {"unknown", "ناشناخته", "n/a", "na", "none"}
     )
+
+
+_PROXY_BUTTON_RE = re.compile(
+    r"^\[([^\]\n]+)\]\(((?:https?://(?:t\.me|telegram\.me|telegram\.dog)/(?:proxy|webproxy|socks)|tg://(?:proxy|webproxy|socks))\?[^)\s]+)\)$",
+    re.I,
+)
+
+
+def _split_proxy_buttons(text: str):
+    """Move standalone proxy connect links out of the text into URL buttons.
+
+    A text link saying «روی همین دکمه بزن» is not a button; the published post
+    must carry a real inline keyboard button, and the label line is removed.
+    """
+    out: list[str] = []
+    buttons: list[tuple[str, str]] = []
+    for line in (text or "").split("\n"):
+        m = _PROXY_BUTTON_RE.match(line.strip())
+        if m and _valid_proxy_url(m.group(2)):
+            buttons.append((m.group(1), m.group(2)))
+            continue
+        out.append(line)
+    cleaned = "\n".join(out)
+    if buttons:
+        cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
+    return cleaned, buttons
 
 
 _MD_LINK_RE = re.compile(r"\[([^\]\n]+)\]\(((?:https?://t\.me/|tg://)(?:proxy|webproxy|socks)[^)\s]*)\)")
@@ -582,12 +684,17 @@ async def send_message(account_id: str, chat_id: str, body: SendMessageRequest) 
     if len(text) > 4096:
         raise HTTPException(status_code=400, detail="TEXT_TOO_LONG")
     client = await _account_or_404(account_id)
-    body_text, ents = _copyable(text)
+    linked = _proxy_links(text)
+    plain, buttons = _split_proxy_buttons(linked)
+    body_text, ents = _copyable(plain)
+    kwargs: dict = {}
+    if buttons:
+        kwargs["buttons"] = [[Button.url(label, url)] for label, url in buttons]
+    if ents:
+        kwargs["formatting_entities"] = ents
+        kwargs["parse_mode"] = None
     try:
-        if ents:
-            msg = await client.send_message(int(chat_id), body_text, formatting_entities=ents, parse_mode=None)
-        else:
-            msg = await client.send_message(int(chat_id), text)
+        msg = await client.send_message(int(chat_id), body_text, **kwargs)
     except errors.FloodWaitError as e:
         raise flood(e)
     except errors.ChatWriteForbiddenError:
@@ -626,9 +733,18 @@ async def send_photo(account_id: str, chat_id: str, body: SendPhotoRequest) -> d
         raise HTTPException(status_code=400, detail="INVALID_B64")
     if len(data) > MAX_PHOTO_BYTES:
         raise HTTPException(status_code=413, detail="image too large")
-    caption = (body.caption or "")[:1024]
+    caption = body.caption or ""
     client = await _account_or_404(account_id)
-    cap_text, cap_ents = _copyable(caption)
+    linked = _proxy_links(caption)
+    plain, buttons = _split_proxy_buttons(linked)
+    cap_text, cap_ents = _copyable(plain)
+    cap_text = cap_text[:1024]
+    kwargs: dict = {}
+    if buttons:
+        kwargs["buttons"] = [[Button.url(label, url)] for label, url in buttons]
+    if cap_ents:
+        kwargs["formatting_entities"] = cap_ents
+        kwargs["parse_mode"] = None
     try:
         import io as _io
 
@@ -637,20 +753,12 @@ async def send_photo(account_id: str, chat_id: str, body: SendPhotoRequest) -> d
         # (utils.is_image → _get_extension): a bare BytesIO has no .name, so
         # every card would land as a captionless document.
         buf.name = body.filename or "card.png"
-        if cap_ents:
-            msg = await client.send_file(
-                int(chat_id),
-                file=buf,
-                caption=cap_text or None,
-                formatting_entities=cap_ents,
-                parse_mode=None,
-            )
-        else:
-            msg = await client.send_file(
-                int(chat_id),
-                file=buf,
-                caption=caption or None,
-            )
+        msg = await client.send_file(
+            int(chat_id),
+            file=buf,
+            caption=cap_text or None,
+            **kwargs,
+        )
     except errors.FloodWaitError as e:
         raise flood(e)
     except errors.ChatWriteForbiddenError:

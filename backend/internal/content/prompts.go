@@ -1,6 +1,7 @@
 package content
 
 import (
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -397,82 +398,298 @@ func stripForeignMentions(s, brandHandle string) string {
 }
 
 // Server/Port/Secret block lines — same shapes the sidecar's _proxy_links
-// recognizes (any label language, emoji/bullet prefixes).
+// recognizes (any label language, emoji/bullet prefixes). The host value is
+// optional on purpose: sources often post a broken "Server:" line and keep the
+// real endpoint on a URL button. Such a block must be removed, never shipped as
+// a half-filled config.
 var (
-	proxyHostLineRe   = regexp.MustCompile(`(?i)^\W*(?:server|host|سرور|هاست)\s*[:：]\s*(\S+)\s*$`)
-	proxyPortLineRe   = regexp.MustCompile(`(?i)^\W*(?:port|پورت)\s*[:：]\s*(\d{1,5})\s*$`)
-	proxySecretLineRe = regexp.MustCompile(`(?i)^\W*(?:secret|سکرت|رمز)\s*[:：]\s*([0-9A-Za-z+/_=-]{8,})\s*$`)
-	proxyInstrRe      = regexp.MustCompile(`در تنظیمات پروکسی تلگرام وارد کنید`)
+	proxyHostLineRe   = regexp.MustCompile(`(?i)^\W*(?:server|host|سرور|هاست|آدرس\s*سرور|آی\s*پی|آیپی)(?:\s*(?:ip|address|آدرس))?\s*[:：]\s*(\S*)\s*$`)
+	proxyPortLineRe   = regexp.MustCompile(`(?i)^\W*(?:port|پورت)\s*[:：]\s*([0-9۰-۹٠-٩]{1,5})\s*$`)
+	proxySecretLineRe = regexp.MustCompile(`(?i)^\W*(?:secret|سکرت|رمز|کلید)\s*[:：]\s*([0-9A-Za-z+/_=-]{8,})\s*$`)
 )
+
+// proxyInstrPatterns match the "enter the secret in Telegram settings" family
+// of lines. They are obsolete once the post carries a one-tap connect link.
+// Sources write them in both Persian and English ("Settings → Data and Storage
+// → Proxy → Add Proxy → MTProto", "کپی کن و در تلگرام اضافه کن").
+var proxyInstrPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)در\s+تنظیمات\s+پروکسی`),
+	regexp.MustCompile(`(?i)تنظیمات\s+پروکسی\s*تلگرام`),
+	regexp.MustCompile(`(?i)(?:settings|تنظیمات)\s*(?:→|->|>|/)\s*(?:data\s+and\s+storage|داده)`),
+	regexp.MustCompile(`(?i)\bdata\s+and\s+storage\b`),
+	regexp.MustCompile(`(?i)\badd\s+proxy\b`),
+	regexp.MustCompile(`(?i)(?:کپی|copy)\s*(?:کن|کنید|کنین)?.*(?:تلگرام|telegram|پروکسی|proxy|پست)`),
+	regexp.MustCompile(`(?i)(?:سکرت|secret|رمز)\s*(?:را|رو)?\s*(?:کپی|وارد|enter|paste)`),
+	regexp.MustCompile(`(?i)(?:وارد|enter|paste)\s*(?:کن|کنید|کنین)?.*(?:سکرت|secret)`),
+	regexp.MustCompile(`(?i)(?:این|همین)\s+(?:سکرت|secret)\s+را?.*(?:وارد|enter|paste)`),
+}
+
+func proxyInstrLine(line string) bool {
+	for _, re := range proxyInstrPatterns {
+		if re.MatchString(line) {
+			return true
+		}
+	}
+	return false
+}
+
+// proxyHostUsable rejects placeholders ("Unknown", "ناشناخته") and anything
+// that is not a bare host/IP — a t.me/proxy link without a real server opens
+// the @proxy profile instead of the connect dialog.
+func proxyHostUsable(host string) bool {
+	h := strings.TrimSpace(host)
+	if h == "" {
+		return false
+	}
+	if u, err := url.Parse(h); err == nil && u.Host != "" {
+		h = u.Host
+	}
+	if i := strings.IndexAny(h, "/?#"); i >= 0 {
+		h = h[:i]
+	}
+	h = strings.Trim(h, "[]")
+	if h == "" {
+		return false
+	}
+	switch strings.ToLower(h) {
+	case "unknown", "ناشناخته", "n/a", "na", "none":
+		return false
+	}
+	for _, r := range h {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') ||
+			(r >= '0' && r <= '9') || r == '.' || r == '-' || r == '_' || r == ':' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func asciiDigits(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r >= '۰' && r <= '۹':
+			return '0' + (r - '۰')
+		case r >= '٠' && r <= '٩':
+			return '0' + (r - '٠')
+		}
+		return r
+	}, s)
+}
+
+func buildProxyURL(host, port, secret string) string {
+	h := strings.TrimSpace(host)
+	if u, err := url.Parse(h); err == nil && u.Host != "" {
+		h = u.Host
+	}
+	if i := strings.IndexAny(h, "/?#"); i >= 0 {
+		h = h[:i]
+	}
+	h = strings.Trim(h, "[]")
+	return "https://t.me/proxy?server=" + url.QueryEscape(h) +
+		"&port=" + asciiDigits(port) + "&secret=" + url.QueryEscape(secret)
+}
+
+// validProxyURL keeps only real, connectable t.me/tg proxy links. A source can
+// carry https://t.me/proxy?server= (empty/Unknown) on a button; forwarding that
+// dead link is exactly the "config error" users hit when they tap it.
+func validProxyURL(raw string) bool {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return false
+	}
+	scheme := strings.ToLower(u.Scheme)
+	path := strings.Trim(u.Path, "/")
+	switch scheme {
+	case "http", "https":
+		h := strings.ToLower(u.Hostname())
+		if h != "t.me" && h != "telegram.me" && h != "telegram.dog" {
+			return false
+		}
+		if path != "proxy" && path != "webproxy" && path != "socks" {
+			return false
+		}
+	case "tg":
+		path = strings.ToLower(u.Host)
+		if path != "proxy" && path != "webproxy" && path != "socks" {
+			return false
+		}
+	default:
+		return false
+	}
+	q := u.Query()
+	if !proxyHostUsable(q.Get("server")) {
+		return false
+	}
+	port := asciiDigits(q.Get("port"))
+	if port == "" {
+		return false
+	}
+	n, err := strconv.Atoi(port)
+	if err != nil || n < 1 || n > 65535 {
+		return false
+	}
+	if path == "socks" {
+		return true
+	}
+	return strings.TrimSpace(q.Get("secret")) != ""
+}
+
+func proxyLinkLabel(n, total int) string {
+	if total > 1 {
+		return "🔒 اتصال به پروکسی " + faDigits(n)
+	}
+	return "🔒 اتصال مستقیم به پروکسی — روی همین دکمه بزن"
+}
+
+// proxyBlockAt recognizes a Server/Port/Secret run starting at i. Host is
+// allowed to be empty; port+secret are required so an unrelated "Server:"
+// sentence is never swallowed. It returns the exclusive end line.
+func proxyBlockAt(lines []string, i int) (end int, host, port, secret string, ok bool) {
+	emph := strings.NewReplacer("*", "", "`", "")
+	first := emph.Replace(lines[i])
+	if !proxyHostLineRe.MatchString(first) && !proxyPortLineRe.MatchString(first) {
+		return 0, "", "", "", false
+	}
+	j := i
+	for j < len(lines) && j <= i+6 {
+		ln := lines[j]
+		if k := strings.LastIndex(ln, "•"); k >= 0 {
+			ln = ln[k+len("•"):]
+		}
+		ln = emph.Replace(ln)
+		if strings.TrimSpace(ln) == "" {
+			j++
+			continue
+		}
+		if m := proxyHostLineRe.FindStringSubmatch(ln); m != nil && host == "" {
+			host = strings.TrimSpace(m[1])
+			j++
+			continue
+		}
+		if m := proxyPortLineRe.FindStringSubmatch(ln); m != nil && port == "" {
+			port = asciiDigits(m[1])
+			j++
+			continue
+		}
+		if m := proxySecretLineRe.FindStringSubmatch(ln); m != nil && secret == "" {
+			secret = m[1]
+			j++
+			continue
+		}
+		break
+	}
+	if port == "" || secret == "" {
+		return 0, "", "", "", false
+	}
+	// don't swallow the paragraph shape around the block
+	for j > i && strings.TrimSpace(lines[j-1]) == "" {
+		j--
+	}
+	return j, host, port, secret, true
+}
 
 // attachProxyLinks turns the source message's proxy connect links (carried on
 // its URL buttons and link entities) into the post's own connect links. Sources
 // like @ProxyMTProto post "Server: Unknown" blocks and keep the real endpoints
-// on the buttons, so the block is replaced in place; without a block the links
-// are appended. Text without URLs is returned unchanged.
+// on the buttons, so the block is replaced in place; a real Server/Port/Secret
+// block becomes its own t.me/proxy link. Broken blocks (empty/placeholder
+// server) are dropped entirely instead of shipping a config that fails to
+// connect. Without a block the links are appended.
 func attachProxyLinks(text string, urls []string) string {
-	if len(urls) == 0 {
-		return text
-	}
-	links := make([]string, 0, len(urls))
-	for i, u := range urls {
-		label := "🔒 اتصال مستقیم به پروکسی — روی همین دکمه بزن"
-		if len(urls) > 1 {
-			label = "🔒 اتصال به پروکسی " + faDigits(i+1)
+	seen := map[string]bool{}
+	linkLines := make([]string, 0, len(urls))
+	for _, u := range urls {
+		u = strings.TrimSpace(u)
+		if u == "" || seen[u] || !validProxyURL(u) {
+			continue
 		}
-		links = append(links, "["+label+"]("+u+")")
+		seen[u] = true
+		linkLines = append(linkLines, u)
 	}
-	block := strings.Join(links, "\n")
+	total := len(linkLines)
+	links := make([]string, 0, total)
+	for n, u := range linkLines {
+		links = append(links, "["+proxyLinkLabel(n+1, total)+"]("+u+")")
+	}
 
 	lines := strings.Split(text, "\n")
-	// the model sometimes bolds the fields (**Server:**) — match on a copy
-	// stripped of emphasis markers, replace the original lines
-	emph := strings.NewReplacer("*", "", "`", "")
-	for i := range lines {
-		if !proxyHostLineRe.MatchString(emph.Replace(lines[i])) {
+	out := make([]string, 0, len(lines)+total)
+	removedBlock := false
+	for i := 0; i < len(lines); {
+		end, host, port, secret, ok := proxyBlockAt(lines, i)
+		if !ok {
+			out = append(out, lines[i])
+			i++
 			continue
 		}
-		// fields may be separated by blank lines or an emoji bullet
-		j, fielded := i+1, false
-		for j < len(lines) && j <= i+6 {
-			ln := lines[j]
-			if k := strings.LastIndex(ln, "•"); k >= 0 {
-				ln = ln[k+len("•"):]
-			}
-			ln = emph.Replace(ln)
-			if proxyPortLineRe.MatchString(ln) || proxySecretLineRe.MatchString(ln) {
-				fielded = true
-			} else if strings.TrimSpace(lines[j]) != "" {
-				break
-			}
-			j++
-		}
-		if !fielded {
+		removedBlock = true
+		i = end
+		if total > 0 {
+			out = append(out, links...)
 			continue
 		}
-		// don't swallow the paragraph shape around the block
-		for j > i && strings.TrimSpace(lines[j-1]) == "" {
-			j--
+		if proxyHostUsable(host) {
+			u := buildProxyURL(host, port, secret)
+			out = append(out, "["+proxyLinkLabel(1, 1)+"]("+u+")")
 		}
-		out := make([]string, 0, len(lines)+len(links))
-		out = append(out, lines[:i]...)
-		out = append(out, links...)
-		out = append(out, lines[j:]...)
-		// the "enter this secret in settings" line is obsolete once we link it
+		// no usable endpoint: drop the dead block (and let the post be dropped
+		// by the collector when nothing else remains)
+	}
+
+	res := strings.Join(out, "\n")
+	if removedBlock || total > 0 {
+		// the "enter this secret in settings" family is obsolete once the
+		// block is replaced by a one-tap link (or removed)
 		kept := make([]string, 0, len(out))
-		for _, ln := range out {
-			if proxyInstrRe.MatchString(ln) {
+		for _, ln := range strings.Split(res, "\n") {
+			if proxyInstrLine(ln) {
 				continue
 			}
 			kept = append(kept, ln)
 		}
-		return strings.Join(kept, "\n")
+		res = strings.Join(kept, "\n")
 	}
 
-	if strings.TrimSpace(text) == "" {
-		return block
+	if total > 0 && !removedBlock {
+		if strings.TrimSpace(res) == "" {
+			res = strings.Join(links, "\n")
+		} else {
+			res = strings.TrimSpace(res) + "\n\n" + strings.Join(links, "\n")
+		}
 	}
-	return strings.TrimSpace(text) + "\n\n" + block
+	return strings.TrimSpace(blankRunRe.ReplaceAllString(res, "\n\n"))
+}
+
+// ProxyLink is a connect link that should be rendered as an inline URL button
+// instead of plain text (user: «روی همین دکمه بزن، نه بنویسی»).
+type ProxyLink struct {
+	Label string
+	URL   string
+}
+
+var proxyMDLinkRe = regexp.MustCompile(`(?i)^\[([^\]\n]+)\]\(((?:https?://(?:t\.me|telegram\.me|telegram\.dog)/(?:proxy|webproxy|socks)|tg://(?:proxy|webproxy|socks))\?[^)\s]+)\)$`)
+
+// SplitProxyLinks removes standalone proxy markdown links from text and returns
+// them as buttons. Publishers call this at the very edge so the link never
+// ships as a text line (and never gets truncated out of a long caption).
+func SplitProxyLinks(text string) (string, []ProxyLink) {
+	lines := strings.Split(text, "\n")
+	out := make([]string, 0, len(lines))
+	var links []ProxyLink
+	for _, ln := range lines {
+		m := proxyMDLinkRe.FindStringSubmatch(strings.TrimSpace(ln))
+		if m != nil && validProxyURL(m[2]) {
+			links = append(links, ProxyLink{Label: m[1], URL: m[2]})
+			continue
+		}
+		out = append(out, ln)
+	}
+	if len(links) == 0 {
+		return text, nil
+	}
+	cleaned := strings.TrimSpace(blankRunRe.ReplaceAllString(strings.Join(out, "\n"), "\n\n"))
+	return cleaned, links
 }
 
 var faDigitReplacer = strings.NewReplacer(

@@ -349,6 +349,24 @@ def test_send_message_success(client):
     fake.send_message.assert_awaited_once_with(-1001, "سلام دنیا")
 
 
+def test_send_message_proxy_link_becomes_button(client):
+    fake = make_fake_client()
+    fake.send_message = AsyncMock(return_value=_sent_message_mock())
+    seed_account("accpx", fake)
+
+    url = "https://t.me/proxy?server=1.2.3.4&port=443&secret=dd00"
+    label = "🔒 اتصال مستقیم به پروکسی — روی همین دکمه بزن"
+    text = f"🔒 پروکسی MTProto\n\n[{label}]({url})\n\n@mr_vpn_here ✅"
+    r = client.post("/accounts/accpx/chats/-1001/messages", json={"text": text}, headers=KEY)
+    assert r.status_code == 200, r.text
+    args, kwargs = fake.send_message.await_args
+    assert args == (-1001, "🔒 پروکسی MTProto\n\n@mr_vpn_here ✅"), args
+    assert "t.me/proxy" not in args[1] and "[" not in args[1]
+    btn = kwargs["buttons"][0][0]
+    assert btn.text == label
+    assert btn.type.url == url
+
+
 def test_send_message_empty_text(client):
     fake = make_fake_client()
     fake.send_message = AsyncMock()
@@ -502,13 +520,48 @@ def test_proxy_block_plain_labels():
     assert urls == ["https://t.me/proxy?server=1.2.3.4&port=8443&secret=EERighJJvXrFGRMCIMjdCQ"]
 
 
-def test_proxy_unusable_host_kept_without_dead_link():
+def test_proxy_unusable_host_is_dropped():
     from app.telegram_api import _copyable
 
     body, ents = _copyable("Server: Unknown\nPort: 8443\nSecret: EERighJJvXrFGRMCIMjdCQ")
     urls = [e.url for e in (ents or []) if getattr(e, "url", None)]
     assert urls == [], "placeholder host must not build a link (bare t.me/proxy opens @proxy)"
-    assert "Server: Unknown" in body, "unusable block must survive as plain text"
+    assert "Server" not in body and "Secret" not in body, "dead config block must be removed"
+
+
+def test_proxy_empty_server_and_english_instructions_removed():
+    from app.telegram_api import _copyable
+
+    text = (
+        "🔒 پروکسی MTProto\n\n"
+        "Server:\nPort: 443\nSecret: eeec15a78c3842e866c302c8526175a68c7975672d6c696e6b2e7275\n\n"
+        "📡 کپی کن و در تلگرام اضافه کن: Settings → Data and Storage → Proxy → Add Proxy → MTProto\n\n"
+        "برای کانفیگ‌های بیشتر فالو کن: @mr_vpn_here"
+    )
+    body, ents = _copyable(text)
+    for bad in ("Server:", "Port: 443", "Secret:", "Settings", "Data and Storage", "Add Proxy", "کپی کن"):
+        assert bad not in body, f"still contains {bad!r} in {body!r}"
+    assert "@mr_vpn_here" in body
+
+
+def test_split_proxy_buttons():
+    from app.telegram_api import _split_proxy_buttons
+
+    u = "https://t.me/proxy?server=1.2.3.4&port=443&secret=dd00"
+    text = f"🔒 پروکسی MTProto\n\n[🔒 اتصال مستقیم به پروکسی — روی همین دکمه بزن]({u})\n\n@mr_vpn_here ✅"
+    body, buttons = _split_proxy_buttons(text)
+    assert buttons == [("🔒 اتصال مستقیم به پروکسی — روی همین دکمه بزن", u)]
+    assert "t.me/proxy" not in body and "[" not in body
+    assert "@mr_vpn_here" in body
+
+
+def test_split_proxy_buttons_rejects_dead_link():
+    from app.telegram_api import _split_proxy_buttons
+
+    text = "[🔒 اتصال](https://t.me/proxy?server=&port=443&secret=dd00)"
+    body, buttons = _split_proxy_buttons(text)
+    assert buttons == []
+    assert "t.me/proxy" in body
 
 
 def test_proxy_url_host_gets_extracted():
@@ -545,7 +598,7 @@ def test_copyable_bold_block_rewritten():
     ]
 
 
-def test_proxy_links_in_text_leave_block_alone():
+def test_proxy_links_in_text_drop_extra_block():
     from app.telegram_api import _copyable
 
     text = (
@@ -555,7 +608,8 @@ def test_proxy_links_in_text_leave_block_alone():
     body, ents = _copyable(text)
     urls = [e.url for e in (ents or []) if getattr(e, "url", None)]
     assert urls == ["https://t.me/proxy?server=9.9.9.9&port=443&secret=dd00"]
-    assert "1.2.3.4" in body, "existing proxy link means the block must not be rewritten"
+    assert "1.2.3.4" not in body, "a connect link already exists; the extra block must go"
+    assert "Server" not in body and "Secret" not in body
     assert "[🔒 اتصال]" not in body, "markdown link must render as entity, not text"
 
 
