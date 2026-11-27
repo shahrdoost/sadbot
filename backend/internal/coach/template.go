@@ -153,19 +153,21 @@ var editRows = [][]string{
 var mainPlanRows = [][]string{
 	{labelMyPlan, labelEditPlan},
 	{labelNewPlan, labelImages},
-	{labelProfile, labelAccount},
+	{labelMembers, labelProfile},
+	{labelAccount},
 	{labelHelp},
 }
 
 var mainReadyRows = [][]string{
 	{labelBuildPlan, labelEditProfile},
-	{labelProfile, labelAccount},
+	{labelMembers, labelProfile},
+	{labelAccount},
 	{labelRestart, labelHelp},
 }
 
 var mainStartRows = [][]string{
 	{labelStartAnswers, labelHelp},
-	{labelAccount},
+	{labelMembers, labelAccount},
 }
 
 var revisionRows = [][]string{{labelBack}}
@@ -196,7 +198,7 @@ func (t *Template) DefaultTexts() []byte {
 	return []byte(`{
 		"coach.welcome": "سلام 👋\nمن «مربی هوشمند من» هستم و برات یک برنامهٔ تمرینی اختصاصی می‌سازم.\n\nقبل از ساخت برنامه چند سؤال کوتاه می‌پرسم: مشخصات بدنی، هدف، سطح فعالیت، تجهیزات، ورزش و سطح تجربه. بعد همه رو به مدل هوش مصنوعی می‌فرستم و برنامه‌ات رو آماده می‌کنم.\n\nراهنما: /help",
 		"coach.main": "🏠 منوی اصلی\n\nاز دکمه‌های پایین انتخاب کن:",
-		"coach.help": "ℹ️ راهنمای مربی هوشمند\n\n۱) با /start پرسش‌ها رو شروع کن یا ادامه بده.\n۲) قد، وزن، جنسیت، سن، هدف، سطح فعالیت، روزهای تمرین و تجهیزاتت رو بگو.\n۳) ورزش و سطحت رو انتخاب کن (برای هر سطح مثال آورده شده).\n۴) اگر سطحت متوسط یا پیشرفته باشه، می‌تونی عکس یا PDF برنامه‌های قبلی‌ات رو بفرستی تا تحلیل بشن و در تاریخچهٔ تمرین ذخیره بشن.\n۵) برنامهٔ تمرینی اختصاصی‌ات ساخته می‌شه.\n\n✏️ اصلاح برنامه: بعد از ساخت برنامه، کافیه بنویسی چه چیزی باید عوض بشه؛ مثلاً «فشار خون دارم»، «زانو درد دارم» یا «فقط ۳ روز می‌تونم». عکس/PDF برنامهٔ قبلی رو هم می‌تونی همین‌جا بفرستی.\n📄 تاریخچه تمرین: با /history یا دکمهٔ «📄 تاریخچه تمرین» ببین چه برنامه‌هایی داری و چه فایل‌هایی تحلیل شده.\n👤 پروفایل من: با /profile اطلاعاتی رو که ثبت کردی ببین.\n💳 اشتراک من: با /account سهمیهٔ رایگان، اعتبار خریداری‌شده و اصلاح‌های باقی‌مانده رو ببین.\n\n🎁 {free_plans} برنامهٔ اول رایگانه؛ بعد از آن هر برنامه {plan_price} تومان. هر برنامه {revisions} اصلاح رایگان داره و بعد از آن می‌تونی بستهٔ {pack_size} اصلاح رو {revision_price} تومان بخری.\n\nدستورها: /start شروع، /plan برنامهٔ من، /revise اصلاح، /new برنامهٔ جدید، /history تاریخچه، /profile پروفایل، /account اشتراک، /menu منو\n\n⚠️ این برنامه جایگزین نظر پزشک نیست؛ اگر بیماری یا آسیب جدی داری، قبل از شروع با پزشک هماهنگ کن.",
+		"coach.help": "ℹ️ راهنمای مربی هوشمند\n\n۱) با /start پرسش‌ها رو شروع کن یا ادامه بده.\n۲) قد، وزن، جنسیت، سن، هدف، سطح فعالیت، روزهای تمرین و تجهیزاتت رو بگو.\n۳) ورزش و سطحت رو انتخاب کن (برای هر سطح مثال آورده شده).\n۴) اگر سطحت متوسط یا پیشرفته باشه، می‌تونی عکس یا PDF برنامه‌های قبلی‌ات رو بفرستی تا تحلیل بشن و در تاریخچهٔ تمرین ذخیره بشن.\n۵) برنامهٔ تمرینی اختصاصی‌ات ساخته می‌شه.\n\n✏️ اصلاح برنامه: بعد از ساخت برنامه، کافیه بنویسی چه چیزی باید عوض بشه؛ مثلاً «فشار خون دارم»، «زانو درد دارم» یا «فقط ۳ روز می‌تونم». عکس/PDF برنامهٔ قبلی رو هم می‌تونی همین‌جا بفرستی.\n📄 تاریخچه تمرین: با /history یا دکمهٔ «📄 تاریخچه تمرین» ببین چه برنامه‌هایی داری و چه فایل‌هایی تحلیل شده.\n👥 افراد: با /members یا دکمهٔ «👥 افراد» می‌تونی چند نفر (مثلاً همسر یا فرزندت) اضافه کنی و برای هر کدوم پروفایل و برنامهٔ جدا داشته باشی.\n👤 پروفایل من: با /profile اطلاعاتی رو که ثبت کردی ببین.\n💳 اشتراک من: با /account سهمیهٔ رایگان، اعتبار خریداری‌شده و اصلاح‌های باقی‌مانده رو ببین.\n\n🎁 {free_plans} برنامهٔ اول رایگانه؛ بعد از آن هر برنامه {plan_price} تومان. هر برنامه {revisions} اصلاح رایگان داره و بعد از آن می‌تونی بستهٔ {pack_size} اصلاح رو {revision_price} تومان بخری.\n\nدستورها: /start شروع، /plan برنامهٔ من، /revise اصلاح، /new برنامهٔ جدید، /history تاریخچه، /members افراد، /profile پروفایل، /account اشتراک، /menu منو\n\n⚠️ این برنامه جایگزین نظر پزشک نیست؛ اگر بیماری یا آسیب جدی داری، قبل از شروع با پزشک هماهنگ کن.",
 		"coach.ask.gender": "۱ از ۱۱ — جنسیتت چیه؟",
 		"coach.ask.age": "۲ از ۱۱ — چند سالته؟\n\nمثال: ۲۸\n(عدد بین ۱۰ تا ۱۰۰)",
 		"coach.ask.height": "۳ از ۱۱ — قدت چند سانتی‌متره؟\n\nمثال: ۱۷۵\n(عدد بین ۱۰۰ تا ۲۵۰)",
@@ -231,6 +233,23 @@ func (t *Template) DefaultTexts() []byte {
 		"coach.account.upgrade.noplan": "🚀 ارتقا اشتراک\n\n💳 برنامهٔ جدید — {plan_price} تومان: یک برنامهٔ کامل و اختصاصی با {revisions} اصلاح رایگان.\n\n🎁 سهمیهٔ رایگان باقی‌مانده: {free_plans} برنامه.\n\nبرای خرید، دکمهٔ زیر رو بزن 👇",
 		"coach.account.buy_plan": "یک برنامهٔ تمرینی کامل و اختصاصی بر اساس پروفایل فعلیت می‌سازی، با {revisions} اصلاح رایگان.\n\nبعد از پرداخت «🔄 برنامه جدید» رو بزن.",
 		"coach.account.buy_revisions": "{size} اصلاح به برنامهٔ فعلیت اضافه می‌شه تا هر چند بار که خواستی تغییرش بدی.\n\nبعد از پرداخت «✏️ اصلاح برنامه» رو بزن.",
+		"coach.members.title": "👥 افراد تحت مدیریت\n\nمی‌تونی برای خودت و هر کسی که اضافه می‌کنی برنامهٔ جدا و اختصاصی بسازی. روی اسم هر نفر بزن تا برنامه‌اش باز بشه.",
+		"coach.members.ask_plan": "برنامهٔ کی رو می‌خوای؟\n\nروی اسمش بزن تا برنامه‌اش رو ببینی یا براش برنامه بسازی.",
+		"coach.members.only_self": "فعلاً فقط «{name}» رو داری.\n\nمی‌تونی تا {max} نفر (مثلاً همسر، فرزند یا دوستت) اضافه کنی و برای هر کدوم برنامهٔ جدا بسازی.",
+		"coach.members.active": "(فعال)",
+		"coach.members.status.plan": "✅ برنامه دارد",
+		"coach.members.status.ready": "📝 پروفایل کامل، بدون برنامه",
+		"coach.members.status.empty": "🕐 پروفایل ناقص",
+		"coach.members.add": "➕ افزودن نفر",
+		"coach.members.ask_name": "اسم این نفر رو بنویس (مثلاً «مریم» یا «پسرم»):",
+		"coach.members.added": "✅ «{name}» اضافه شد.\n\nاز این به بعد برنامه‌ها و تاریخچهٔ این نفر جدا ذخیره می‌شه. حالا اطلاعاتش رو می‌پرسم:",
+		"coach.members.switched": "✅ حالا روی «{name}» هستی. هر کاری بکنی (برنامه، اصلاح، پروفایل) برای همین نفر انجام می‌شه.",
+		"coach.members.confirm_del": "مطمئنی می‌خوای «{name}» رو حذف کنی؟\n\nبرنامه، پروفایل و تاریخچهٔ این نفر پاک می‌شه و برگشتی نداره.",
+		"coach.members.deleted": "🗑 «{name}» حذف شد.",
+		"coach.members.bad_name": "اسم باید بین ۱ تا ۳۰ حرف باشه. دوباره بنویس:",
+		"coach.members.dup": "«{name}» قبلاً اضافه شده. یک اسم دیگه بنویس:",
+		"coach.members.max": "⚠️ حداکثر {max} نفر می‌شه اضافه کرد. برای نفر جدید، اول یکی رو حذف کن.",
+		"coach.main.member": "👤 عضو فعال: {member}",
 		"coach.no.plan": "هنوز برنامه‌ای نساختی. اول اطلاعاتت رو کامل کن تا برنامه بسازم.",
 		"coach.unknown": "متوجه نشدم 🤔\n\nاز دکمه‌های پایین استفاده کن یا /help رو بزن.",
 		"coach.invalid.choice": "گزینه رو از دکمه‌های پایین انتخاب کن.",
@@ -355,6 +374,7 @@ var (
 	defaultAccountNoPlan  = textDefaults["coach.account.noplan"]
 	defaultAccountUpgrade = textDefaults["coach.account.upgrade"]
 	defaultAccountUpNoPl  = textDefaults["coach.account.upgrade.noplan"]
+	defaultMainMember     = textDefaults["coach.main.member"]
 	defaultAccountBuyPlan = textDefaults["coach.account.buy_plan"]
 	defaultAccountBuyRevs = textDefaults["coach.account.buy_revisions"]
 	defaultNoPlan         = textDefaults["coach.no.plan"]
@@ -378,6 +398,7 @@ func (t *Template) BotCommands() []telegram.BotCommand {
 		{Command: "revise", Description: "اصلاح برنامه"},
 		{Command: "new", Description: "ساخت برنامهٔ جدید"},
 		{Command: "history", Description: "تاریخچهٔ تمرین"},
+		{Command: "members", Description: "افراد و برنامه‌هایشان"},
 		{Command: "profile", Description: "پروفایل من"},
 		{Command: "account", Description: "وضعیت اشتراک و سهمیه"},
 		{Command: "menu", Description: "منوی اصلی"},
@@ -414,6 +435,7 @@ func stepOf(bc *engine.BotContext) string {
 func setStep(bc *engine.BotContext, step string) {
 	bc.State["scene"] = "coach"
 	stateData(bc)["step"] = step
+	syncActiveMember(bc)
 	bc.SaveState()
 }
 
@@ -666,7 +688,39 @@ func revisionLimit(bc *engine.BotContext) int {
 }
 
 func revisionsUsed(bc *engine.BotContext) int {
+	// Per member: each person's plan has its own allowance. Legacy rows kept
+	// the counter in the shared quota map (migrated by ensureMembers).
+	if v, ok := stateData(bc)["revisions_used"]; ok {
+		return stateIntFrom(v)
+	}
 	return quotaInt(bc, "revisions_used")
+}
+
+func setRevisionsUsed(bc *engine.BotContext, n int) {
+	if n < 0 {
+		n = 0
+	}
+	stateData(bc)["revisions_used"] = n
+	if q := quotasOf(bc); q != nil {
+		delete(q, "revisions_used")
+	}
+	bc.SaveState()
+}
+
+// stateIntFrom tolerates every numeric shape a JSON round-trip can produce.
+func stateIntFrom(v any) int {
+	switch n := v.(type) {
+	case int:
+		return n
+	case int64:
+		return int(n)
+	case float64:
+		return int(n)
+	case json.Number:
+		i, _ := n.Int64()
+		return int(i)
+	}
+	return 0
 }
 
 func revisionsLeft(bc *engine.BotContext) int {
@@ -987,6 +1041,9 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 		case "/history":
 			t.showHistory(bc)
 			return true
+		case "/members":
+			t.showMembers(bc)
+			return true
 		case "/profile":
 			t.showProfile(bc)
 			return true
@@ -1007,7 +1064,17 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 		return true
 	}
 
-	// Navigation labels are accepted from any step.
+	// Navigation labels are accepted from any step. «برنامه من» only turns into
+	// a chooser when more than one person exists; otherwise the step machine
+	// handles it exactly as before.
+	if text == labelMembers {
+		t.showMembers(bc)
+		return true
+	}
+	if text == labelMyPlan && len(ensureMembers(bc)) > 1 {
+		t.showPlanChooser(bc)
+		return true
+	}
 	switch text {
 	case labelHome:
 		t.showMain(bc)
@@ -1149,6 +1216,9 @@ func (t *Template) HandleMessage(bc *engine.BotContext, text string) bool {
 	case stepMain:
 		t.handleMain(bc, text)
 
+	case stepMemberName:
+		t.addMemberByName(bc, text)
+
 	case stepRevision:
 		// After a media upload the typed text is kept as the revision note
 		// and waits for «✅ اعمال روی برنامه», so a description of the files
@@ -1200,6 +1270,7 @@ func (t *Template) resetOnboarding(bc *engine.BotContext) {
 	}
 	data["step"] = stepGender
 	bc.State["scene"] = "coach"
+	syncActiveMember(bc)
 	bc.SaveState()
 	text := ttext(bc, "coach.welcome", defaultWelcome) + "\n\n" + ttext(bc, "coach.ask.gender", defaultAskGender)
 	bc.ReplyKBD(text, genderRows)
@@ -1291,6 +1362,8 @@ func (t *Template) prompt(bc *engine.BotContext, step string) {
 		t.showEditMenu(bc)
 	case stepMain:
 		t.showMain(bc)
+	case stepMemberName:
+		t.askMemberName(bc)
 	case stepRevision:
 		t.askRevision(bc)
 	}
@@ -1738,7 +1811,11 @@ func (t *Template) handleEdit(bc *engine.BotContext, text string) {
 
 func (t *Template) showMain(bc *engine.BotContext) {
 	setStep(bc, stepMain)
-	bc.ReplyKBD(ttext(bc, "coach.main", defaultMain), mainRows(bc))
+	text := ttext(bc, "coach.main", defaultMain)
+	if len(ensureMembers(bc)) > 1 {
+		text = fill(ttext(bc, "coach.main.member", defaultMainMember), "member", activeMemberName(bc)) + "\n\n" + text
+	}
+	bc.ReplyKBD(text, mainRows(bc))
 }
 
 func mainRows(bc *engine.BotContext) [][]string {
@@ -1779,7 +1856,7 @@ func (t *Template) sendPlan(bc *engine.BotContext, plan string) {
 func (t *Template) sendPlanChunks(bc *engine.BotContext, plan string) {
 	title := fill(ttext(bc, "coach.plan.title", defaultPlanTitle),
 		"sport", pStr(profileOf(bc), "sport"))
-	text := strings.TrimSpace(title + "\n\n" + plan)
+	text := strings.TrimSpace(memberPlanTitle(bc, title) + "\n\n" + plan)
 	for _, chunk := range splitMessage(text, 3800) {
 		bc.Reply(chunk)
 	}
@@ -1789,7 +1866,15 @@ func (t *Template) handleMain(bc *engine.BotContext, text string) {
 	plan, _ := stateData(bc)["plan"].(string)
 	switch text {
 	case labelMyPlan:
+		// With more than one person the user must say whose plan they want;
+		// a single-member chat keeps the old one-tap behavior.
+		if len(ensureMembers(bc)) > 1 {
+			t.showPlanChooser(bc)
+			return
+		}
 		t.showPlanOrPrompt(bc)
+	case labelMembers:
+		t.showMembers(bc)
 	case labelEditPlan:
 		t.askRevision(bc)
 	case labelNewPlan:
@@ -1893,7 +1978,10 @@ func (t *Template) showProfile(bc *engine.BotContext) {
 		"sport", pStr(p, "sport"),
 		"level", pStr(p, "level"),
 		"health", pStr(p, "health"))
-	bc.ReplyKBD(msg, [][]string{{labelEditProfile}, {labelAccount, labelHome}})
+	if len(membersOf(bc)) > 1 {
+		msg = "👤 " + activeMemberName(bc) + "\n\n" + msg
+	}
+	bc.ReplyKBD(msg, [][]string{{labelEditProfile}, {labelMembers, labelAccount, labelHome}})
 }
 
 // showAccount prints the subscription status: free plans left, purchased plan
@@ -1919,6 +2007,9 @@ func (t *Template) showAccount(bc *engine.BotContext) {
 		"left", faDigits(revisionsLeft(bc)),
 		"extra", faDigits(quotaInt(bc, "revision_credits")),
 		"plans", faDigits(quotaInt(bc, "total_plans")))
+	if len(membersOf(bc)) > 1 {
+		msg = "👤 " + activeMemberName(bc) + "\n\n" + msg
+	}
 	// The upgrade section quotes the base allowance, not the current limit:
 	// revision credits are a purchase, so calling them free would be a lie.
 	upKey, upDef := "coach.account.upgrade", defaultAccountUpgrade
@@ -1988,6 +2079,11 @@ func historyDate(e map[string]any) string {
 
 // HandleAction serves the coach's inline buttons (payment verify / home).
 func (t *Template) HandleAction(bc *engine.BotContext, action string) bool {
+	// Every «👥 افراد» button shares one prefix and is routed separately so the
+	// switch below stays about the coach's own flows.
+	if strings.HasPrefix(action, "coach:member") {
+		return t.handleMemberAction(bc, action)
+	}
 	switch action {
 	case "coach:home":
 		t.showMain(bc)
@@ -2160,8 +2256,9 @@ func (t *Template) generate(bc *engine.BotContext, revision string, isRevision b
 			t.offerRevisionPurchase(bc)
 			return
 		}
-		addQuota(bc, "revisions_used", 1)
-		refund = func() { addQuota(bc, "revisions_used", -1) }
+		used := revisionsUsed(bc) + 1
+		setRevisionsUsed(bc, used)
+		refund = func() { setRevisionsUsed(bc, revisionsUsed(bc)-1) }
 	} else {
 		switch {
 		case freePlansLeft(bc) > 0:
@@ -2227,8 +2324,8 @@ func (t *Template) generate(bc *engine.BotContext, revision string, isRevision b
 	// analysed file up to this point, so later prompts only resend newer ones.
 	data["plan_prev_count"] = len(prevProgramEntries(bc))
 	if !isRevision {
-		// every new plan opens a fresh revision budget
-		quotasOf(bc)["revisions_used"] = 0
+		// every new plan opens a fresh revision budget for this member
+		setRevisionsUsed(bc, 0)
 	}
 	delete(data, "pending")
 	delete(data, "revision")

@@ -241,6 +241,17 @@ async def main():
     # The subscription screen is also the upgrade screen (live price + buy button).
     rec("account-upgrade", r, contains="ارتقا اشتراک")
 
+    # Multi-person: the people screen lists the active member and offers adding one.
+    r = await d.send("👥 افراد", wait=20.0, want="افراد تحت مدیریت")
+    rec("members-screen", r, contains="خودم")
+    member_labels = d.labels()
+    if "➕ افزودن نفر" not in member_labels:
+        rec("members-add-button", {"ok": False, "texts": [str(member_labels)]})
+    else:
+        rec("members-add-button", {"ok": True, "texts": [str(member_labels)]})
+    # Back to a menu whose buttons the next steps expect.
+    r = await d.send("🏠 منوی اصلی", wait=15.0)
+
     # Every movement in the plan should come with its picture (media group).
     before_photos = await d.ids()
     r = await d.send("🖼 عکس حرکات", wait=30.0, want="تصاویر")

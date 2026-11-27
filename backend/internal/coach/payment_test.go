@@ -220,7 +220,7 @@ func TestPurchasedRevisionCreditIsNotWipedByTheReply(t *testing.T) {
 			q = map[string]any{}
 			d["quotas"] = q
 		}
-		q["revisions_used"] = 10
+		d["revisions_used"] = 10
 	})
 
 	send(eng, sender, bot, labelEditPlan)
@@ -244,7 +244,7 @@ func TestPurchasedRevisionCreditIsNotWipedByTheReply(t *testing.T) {
 	if !strings.Contains(sender.allText(), "برنامهٔ اصلاح‌شده") {
 		t.Fatalf("revision was not applied after purchase:\n%s", sender.allText())
 	}
-	if got := quotaOf(t, users, "revisions_used"); got != 11 {
+	if got := revisionsOf(t, users); got != 11 {
 		t.Fatalf("revisions_used = %d, want 11", got)
 	}
 }

@@ -784,6 +784,17 @@ func quotaOf(t *testing.T, users *memUsers, key string) int {
 	return 0
 }
 
+// revisionsOf reads the active member's revision counter. It is per member,
+// not a shared quota, so the test helper follows the same fallback as the code.
+func revisionsOf(t *testing.T, users *memUsers) int {
+	t.Helper()
+	data := stateDataOf(t, users)
+	if v, ok := data["revisions_used"]; ok {
+		return stateIntFrom(v)
+	}
+	return quotaOf(t, users, "revisions_used")
+}
+
 func TestTwoFreePlansThenPaywall(t *testing.T) {
 	stub := &llmStub{reply: func(int, string) string { return "برنامهٔ تست" }}
 	eng, sender, users, bot := newFixture(t, stub)
@@ -851,7 +862,7 @@ func TestRevisionCapBlocksThenPackUnlocks(t *testing.T) {
 	if got := stub.callCount(); got != free+1 {
 		t.Fatalf("llm calls = %d, want %d (%d free revisions)", got, free+1, free)
 	}
-	if got := quotaOf(t, users, "revisions_used"); got != free {
+	if got := revisionsOf(t, users); got != free {
 		t.Fatalf("revisions_used = %d, want %d", got, free)
 	}
 	if got := quotaOf(t, users, "total_revisions"); got != free {
@@ -863,7 +874,7 @@ func TestRevisionCapBlocksThenPackUnlocks(t *testing.T) {
 	if got := stub.callCount(); got != free+1 {
 		t.Fatalf("llm calls = %d, want %d (cap must block)", got, free+1)
 	}
-	if got := quotaOf(t, users, "revisions_used"); got != free {
+	if got := revisionsOf(t, users); got != free {
 		t.Fatalf("revisions_used = %d, want %d", got, free)
 	}
 
@@ -880,7 +891,7 @@ func TestRevisionCapBlocksThenPackUnlocks(t *testing.T) {
 	if got := stub.callCount(); got != free+2 {
 		t.Fatalf("llm calls = %d, want %d after pack", got, free+2)
 	}
-	if got := quotaOf(t, users, "revisions_used"); got != free+1 {
+	if got := revisionsOf(t, users); got != free+1 {
 		t.Fatalf("revisions_used = %d, want %d", got, free+1)
 	}
 	if got := quotaOf(t, users, "revision_credits"); got != 10 {
@@ -896,11 +907,11 @@ func TestNewPlanResetsRevisionBudget(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		send(eng, sender, bot, "اصلاح")
 	}
-	if got := quotaOf(t, users, "revisions_used"); got != 2 {
+	if got := revisionsOf(t, users); got != 2 {
 		t.Fatalf("revisions_used = %d, want 2", got)
 	}
 	send(eng, sender, bot, labelNewPlan)
-	if got := quotaOf(t, users, "revisions_used"); got != 0 {
+	if got := revisionsOf(t, users); got != 0 {
 		t.Fatalf("revisions_used = %d, want 0 after a new plan", got)
 	}
 }
@@ -1166,7 +1177,7 @@ func TestRevisionMediaThenTextWaitsForApply(t *testing.T) {
 	if !strings.Contains(sender.last().Text, "ثبت شد") {
 		t.Fatalf("note ack = %q", sender.last().Text)
 	}
-	if got := quotaOf(t, users, "revisions_used"); got != 0 {
+	if got := revisionsOf(t, users); got != 0 {
 		t.Fatalf("revisions_used = %d, want 0 before apply", got)
 	}
 	if note := revisionNote(&engine.BotContext{State: map[string]any{"data": stateDataOf(t, users)}}); !strings.Contains(note, "آخرین برنامه") {
@@ -1184,7 +1195,7 @@ func TestRevisionMediaThenTextWaitsForApply(t *testing.T) {
 			t.Errorf("revision prompt missing %q:\n%s", want, body)
 		}
 	}
-	if got := quotaOf(t, users, "revisions_used"); got != 1 {
+	if got := revisionsOf(t, users); got != 1 {
 		t.Fatalf("revisions_used = %d, want 1 after apply", got)
 	}
 }
